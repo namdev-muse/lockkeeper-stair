@@ -1,4 +1,4 @@
-// Lockkeeper's Stair v0.1.0 — game shell (Canvas 2D rendering, screens, feel).
+// Lockkeeper's Stair v0.2.0 — game shell (Canvas 2D rendering, screens, feel).
 //
 // M1 core: stone canal locks at dusk — a side-view staircase of
 // chambers climbing from the lower pound to the summit basin, wet
@@ -252,7 +252,7 @@ function refreshCanals() {
     b.disabled = locked;
     const best = save.best[c.id];
     b.innerHTML = `<span class="card-name">${c.id}. ${c.name}</span>` +
-      `<span class="card-best">Par ${c.parTurns} · ${c.barges.length} barge${c.barges.length === 1 ? '' : 's'}</span>` +
+      `<span class="card-best">Par ${c.parTurns} · ${c.locks} lock${c.locks === 1 ? '' : 's'} · ${c.barges.length} barge${c.barges.length === 1 ? '' : 's'}${c.sidePound ? ' · side pound' : ''}${c.barges.some((b) => b.dest !== c.summit) ? ' · mid mooring' : ''}</span>` +
       (locked ? '<span class="card-best">Locked</span>' :
         best ? `<span class="card-best">Best ${best.score}</span><span class="card-rank rank-${best.rank}">RANK ${best.rank}</span>` :
         '<span class="card-best">Not cleared</span>');
@@ -498,7 +498,8 @@ function updateHud(pulse = false) {
   // action — position/state, no oracle).
   const hintEl = $('hud-hint');
   const leftBarges = run.barges.length - bargesDelivered(run);
-  let hintText = 'Take every barge to the summit';
+  const anyMidDest = run.barges.some((b) => b.dest !== run.canal.summit);
+  let hintText = anyMidDest ? 'Take every barge to her mooring' : 'Take every barge to the summit';
   let warn = false;
   if (run.phase === 'playing') {
     const sel = run.barges[state.selected];
@@ -592,7 +593,8 @@ function updateControls(run) {
   if (side) side.classList.toggle('state-open', run.sidePaddle);
   const sel = run.barges[state.selected];
   if (sel) {
-    $('barge-label').textContent = sel.name + (sel.moored ? ' (moored)' : '');
+    const destNote = sel.dest !== run.canal.summit ? ` → ${chamberName(run.canal, sel.dest)}` : '';
+    $('barge-label').textContent = sel.name + destNote + (sel.moored ? ' (moored)' : '');
     $('btn-moor').textContent = sel.moored ? 'Cast Off' : 'Moor';
   }
 }
@@ -725,7 +727,7 @@ function tryAct(action) {
         feel.pops.push({ x: ch.cx, y: ch.waterY - 24, text: 'DELIVERED', t: 0, screen: true });
       }
     }
-    if (run.phase !== 'won') toast(`Delivered — ${bargesDelivered(run)}/${run.barges.length} at the summit.`);
+    if (run.phase !== 'won') toast(`Delivered — ${bargesDelivered(run)}/${run.barges.length} home.`);
   }
   updateHud(true);
   if (run.phase !== 'playing') endRun();
@@ -755,12 +757,14 @@ canvas.addEventListener('pointerdown', (ev) => {
   else if (hit.kind === 'sidePaddle') tryAct({ type: 'sidePaddle' });
   else if (hit.kind === 'barge') {
     if (state.selected === hit.i) {
-      // Tapping the selected barge again moves her toward the summit.
-      tryAct({ type: 'move', barge: hit.i, dir: 1 });
+      // Tapping the selected barge again moves her toward her mooring.
+      const b = state.run.barges[hit.i];
+      const dir = b.dest >= b.chamber ? 1 : -1;
+      tryAct({ type: 'move', barge: hit.i, dir });
     } else {
       selectBarge(hit.i);
       sfx.tick();
-      toast(`${state.run.barges[hit.i].name} selected — tap again to move her up, or use the brass controls.`, 2200);
+      toast(`${state.run.barges[hit.i].name} selected — tap again to move her on, or use the brass controls.`, 2200);
     }
   } else if (hit.kind === 'water') {
     tryAct({ type: 'wait' });
@@ -900,6 +904,24 @@ function seedMotes() {
 }
 
 // ------------------------------------------------------------------ layout
+// Barges sharing a wide pound (several queued below, or delivered
+// at the summit) fan out so every hull stays visible and tappable:
+// a slight horizontal stagger plus a vertical raft step per mate.
+// Single barges (and lock chambers, which hold one) get no offset.
+function bargeMateOffset(run, idx, chamberW, unitH) {
+  const chamber = run.barges[idx].chamber;
+  let k = 0;
+  let m = 0;
+  run.barges.forEach((b, bi) => {
+    if (b.chamber === chamber) {
+      if (bi < idx) k++;
+      m++;
+    }
+  });
+  if (m <= 1) return { dx: 0, dy: 0 };
+  return { dx: (k - (m - 1) / 2) * chamberW * 0.18, dy: -k * unitH * 0.62 };
+}
+
 // Side-view staircase: chambers left→right (lower pound → summit),
 // each bed one unit higher. Layout is recomputed from the canvas
 // size + canal shape; hit regions ride along for canvas taps.
@@ -967,7 +989,8 @@ function computeLayout(canal) {
       const ch = chambers[Math.round(vc)];
       const depth = vis.depths[Math.round(vc)];
       const wy = levelY(Math.round(vc) + depth);
-      hits.push({ kind: 'barge', i: bi, x0: ch.cx - chamberW * 0.42, x1: ch.cx + chamberW * 0.42, y0: wy - unitH * 1.15, y1: wy + unitH * 0.35 });
+      const off = bargeMateOffset(run, bi, chamberW, unitH);
+      hits.push({ kind: 'barge', i: bi, x0: ch.cx + off.dx - chamberW * 0.42, x1: ch.cx + off.dx + chamberW * 0.42, y0: wy + off.dy - unitH * 1.15, y1: wy + off.dy + unitH * 0.35 });
     });
     for (const ch of chambers) {
       hits.push({ kind: 'water', i: ch.i, x0: ch.x0 + 4, x1: ch.x1 - 4, y0: levelY(ch.bed + MAX_DEPTH) - unitH * 0.4, y1: ch.bedY });
@@ -1255,14 +1278,17 @@ function drawBarge(g, layout, run, vis, barge, idx, now) {
   const bob = floats ? Math.sin(now * 1.6 + idx * 2.1) * unitH * 0.035 : 0;
   const waterY = layout.levelY(chIdx + Math.max(depth, 0));
   const floorY = ch.bedY + unitH * 0.5;
-  const hullY = floats ? waterY + bob + unitH * 0.10 : floorY - unitH * 0.34;
+  const off = bargeMateOffset(run, idx, chamberW, unitH);
+  const hullY = (floats ? waterY + bob + unitH * 0.10 : floorY - unitH * 0.34) + off.dy;
   const cx = ch.cx + (vc - chIdx) * chamberW * 0.0; // chamber-locked; tween via chamber float below
-  const bx = layout.chambers[0].x0 + (vc + 0.5) * chamberW;
+  const bx = layout.chambers[0].x0 + (vc + 0.5) * chamberW + off.dx;
   const L = chamberW * 0.86;
   const hullH = unitH * 0.42;
   const paint = barge.paint === 'castle'
     ? { hull: '#2e4a6b', trim: '#e8c96a', cabin: '#7a2e2e' }
-    : { hull: '#7a2e2e', trim: '#e8c96a', cabin: '#2e4a6b' };
+    : barge.paint === 'willow'
+      ? { hull: '#2e5a3a', trim: '#e8c96a', cabin: '#7a5a2e' }
+      : { hull: '#7a2e2e', trim: '#e8c96a', cabin: '#2e4a6b' };
   // Reflection.
   g.fillStyle = 'rgba(20,50,75,0.35)';
   g.beginPath();

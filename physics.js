@@ -1,4 +1,4 @@
-// Lockkeeper's Stair v0.1.0 — pure simulation core (no DOM, no Canvas).
+// Lockkeeper's Stair v0.2.0 — pure simulation core (no DOM, no Canvas).
 //
 // A 2D canal-lock water puzzle. The ONE verb: WORK THE LOCK. A
 // staircase of lock chambers climbs from a lower pound to a summit
@@ -47,7 +47,7 @@
 // live in the sim whenever a canal enables them, and the BFS solver
 // models them exactly.
 
-export const VERSION = '0.1.0';
+export const VERSION = '0.2.0';
 
 export const MAX_DEPTH = 3; // lock chambers hold depth 0..3
 export const FLOAT_DEPTH = 1; // a barge floats at depth >= 1
@@ -140,6 +140,127 @@ export const CANALS = [
       { name: 'Castle', paint: 'castle', start: 1 },
     ],
     budget: 33, parTurns: 23,
+  }),
+  // M2 canal craft (v0.2.0): canals 4–12 complete the twelve in a
+  // strictly increasing solver-par curve (24 → 40). Identities vary
+  // staircase shape (3–4 locks), barge count and queueing (both
+  // below / pre-placed / three abreast), start water (dry / uneven /
+  // brimming), side-pound placement (low leat beside Lock 1), and
+  // one mid-stair mooring (Willow delivers to Lock 2, not the
+  // summit). Reservoir + current stay locked (M4 seeds): side
+  // pounds in canals 3–4 are the routing seeds.
+  parseCanal({
+    id: 4,
+    name: 'The Low Leat',
+    hint: 'The side pound sits low beside Lock 1 this time, full to the brim. Both barges wait in the lower pound.',
+    locks: 3,
+    startDepths: [1, 0, 0],
+    sidePound: { chamber: 1, startDepth: 3 },
+    barges: [
+      { name: 'Rose', paint: 'rose', start: 0 },
+      { name: 'Castle', paint: 'castle', start: 0 },
+    ],
+    budget: 34, parTurns: 24,
+  }),
+  parseCanal({
+    id: 5,
+    name: 'Prime the Stair',
+    hint: 'The stair stands empty. Water must cascade down from the summit before any barge can climb.',
+    locks: 3,
+    startDepths: [0, 0, 0],
+    barges: [
+      { name: 'Rose', paint: 'rose', start: 0 },
+      { name: 'Castle', paint: 'castle', start: 0 },
+    ],
+    budget: 36, parTurns: 26,
+  }),
+  parseCanal({
+    id: 6,
+    name: 'The Uneven Stair',
+    hint: 'Four locks now, and the water stands uneven — read every chamber before you work a paddle.',
+    locks: 4,
+    startDepths: [2, 1, 2, 0],
+    barges: [
+      { name: 'Rose', paint: 'rose', start: 0 },
+      { name: 'Castle', paint: 'castle', start: 1 },
+    ],
+    budget: 38, parTurns: 28,
+  }),
+  parseCanal({
+    id: 7,
+    name: 'The Midway Mooring',
+    hint: 'Willow moors at Lock 2; she need not reach the summit. Mind she does not block the stair for the others.',
+    locks: 3,
+    startDepths: [1, 1, 1],
+    barges: [
+      { name: 'Rose', paint: 'rose', start: 0 },
+      { name: 'Castle', paint: 'castle', start: 1 },
+      { name: 'Willow', paint: 'willow', start: 0, dest: 2 },
+    ],
+    budget: 39, parTurns: 29,
+  }),
+  parseCanal({
+    id: 8,
+    name: 'The Four Stair',
+    hint: 'Four locks, both barges below. Work them up one at a time — the chambers hold one barge each.',
+    locks: 4,
+    startDepths: [1, 0, 0, 0],
+    barges: [
+      { name: 'Rose', paint: 'rose', start: 0 },
+      { name: 'Castle', paint: 'castle', start: 0 },
+    ],
+    budget: 40, parTurns: 30,
+  }),
+  parseCanal({
+    id: 9,
+    name: 'The Brimming Stair',
+    hint: 'The chambers stand brimming. Drain before you fill, or the water will overtop the gates.',
+    locks: 4,
+    startDepths: [3, 3, 3, 0],
+    barges: [
+      { name: 'Rose', paint: 'rose', start: 0 },
+      { name: 'Castle', paint: 'castle', start: 0 },
+    ],
+    budget: 43, parTurns: 33,
+  }),
+  parseCanal({
+    id: 10,
+    name: 'Three Abreast',
+    hint: 'Three barges, already spread up the stair. Keep them in order — there is no passing in a lock.',
+    locks: 3,
+    startDepths: [1, 1, 1],
+    barges: [
+      { name: 'Rose', paint: 'rose', start: 0 },
+      { name: 'Castle', paint: 'castle', start: 1 },
+      { name: 'Willow', paint: 'willow', start: 2 },
+    ],
+    budget: 44, parTurns: 34,
+  }),
+  parseCanal({
+    id: 11,
+    name: 'The Queue',
+    hint: 'Three barges queue for three locks. The top chamber fills last — plan the order of working.',
+    locks: 3,
+    startDepths: [1, 1, 0],
+    barges: [
+      { name: 'Rose', paint: 'rose', start: 0 },
+      { name: 'Castle', paint: 'castle', start: 0 },
+      { name: 'Willow', paint: 'willow', start: 1 },
+    ],
+    budget: 47, parTurns: 37,
+  }),
+  parseCanal({
+    id: 12,
+    name: 'The Summit Trial',
+    hint: 'A dry stair and three barges below. Everything you know, keeper — take them all to the summit.',
+    locks: 3,
+    startDepths: [0, 0, 0],
+    barges: [
+      { name: 'Rose', paint: 'rose', start: 0 },
+      { name: 'Castle', paint: 'castle', start: 0 },
+      { name: 'Willow', paint: 'willow', start: 0 },
+    ],
+    budget: 50, parTurns: 40,
   }),
 ];
 
@@ -508,7 +629,14 @@ function stateKey(run) {
   for (const p of run.paddles) key += p ? '1' : '0';
   key += run.sidePaddle ? '1' : '0';
   key += '|';
-  for (const b of run.barges) key += b.chamber + (b.moored ? 'm' : '.') + ',';
+  // Barges with the same destination are interchangeable in the sim
+  // (moves/mooring/current act on chamber + moored only), so the key
+  // sorts barge descriptors: states that differ only by which named
+  // barge sits where merge into one search state. Parent actions
+  // stay concrete, so replayed paths remain valid public inputs.
+  const descs = run.barges.map((b) => b.dest + ':' + b.chamber + (b.moored ? 'm' : '.'));
+  descs.sort();
+  key += descs.join(',');
   key += '|' + (run.reservoir === null ? '-' : run.reservoir);
   if (canal.current && canal.current.every > 0) key += '|' + (run.turns % canal.current.every);
   return key;
