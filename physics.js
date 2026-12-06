@@ -1,4 +1,4 @@
-// Lockkeeper's Stair v0.2.0 — pure simulation core (no DOM, no Canvas).
+// Lockkeeper's Stair v0.3.0 — pure simulation core (no DOM, no Canvas).
 //
 // A 2D canal-lock water puzzle. The ONE verb: WORK THE LOCK. A
 // staircase of lock chambers climbs from a lower pound to a summit
@@ -47,7 +47,7 @@
 // live in the sim whenever a canal enables them, and the BFS solver
 // models them exactly.
 
-export const VERSION = '0.2.0';
+export const VERSION = '0.3.0';
 
 export const MAX_DEPTH = 3; // lock chambers hold depth 0..3
 export const FLOAT_DEPTH = 1; // a barge floats at depth >= 1

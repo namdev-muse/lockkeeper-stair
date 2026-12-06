@@ -2,7 +2,7 @@
 
 A 2D canal-lock water puzzle built with vanilla Canvas 2D. Work the gates and paddles, raise the water, and take every painted narrowboat up the stair to the summit basin before your turns run out. Reading the water is the skill — a gate opened against unequal levels will not move, and the keeper tells you why.
 
-**Status: v0.2.0 — M2 canal craft (12 canals, solver-certified pars, seeded depth systems), live on GitHub Pages.**
+**Status: v0.3.0 — M3 feel & juice (full feedback tier, water/turns/score HUD readout, music lift, gauge states), live on GitHub Pages.**
 
 ![Lockkeeper's Stair menu — the demo keeper at work behind the panels](docs/screenshots/menu-1280x720.png)
 

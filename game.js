@@ -1,4 +1,4 @@
-// Lockkeeper's Stair v0.2.0 — game shell (Canvas 2D rendering, screens, feel).
+// Lockkeeper's Stair v0.3.0 — game shell (Canvas 2D rendering, screens, feel).
 //
 // M1 core: stone canal locks at dusk — a side-view staircase of
 // chambers climbing from the lower pound to the summit basin, wet
@@ -102,16 +102,27 @@ function noise(dur, freq, vol, type = 'bandpass', when = 0, slideTo = null) {
 }
 const sfx = {
   tick() { tone(760, 0.04, 'square', 0.05); },
-  gate() { tone(110, 0.32, 'sawtooth', 0.10, 0, 70); noise(0.3, 420, 0.10, 'bandpass', 0, 240); tone(392, 0.1, 'triangle', 0.08, 0.3); }, // timber creak + latch clunk
+  gate(opened) {
+    // Timber creak + latch clunk; opening creaks up, shutting settles down.
+    if (opened) { tone(96, 0.34, 'sawtooth', 0.10, 0, 128); noise(0.3, 380, 0.10, 'bandpass', 0, 520); tone(392, 0.1, 'triangle', 0.08, 0.3); }
+    else { tone(128, 0.3, 'sawtooth', 0.10, 0, 70); noise(0.28, 460, 0.10, 'bandpass', 0, 240); tone(294, 0.12, 'triangle', 0.08, 0.28); }
+  },
   paddle() { for (let i = 0; i < 4; i++) tone(1500 + i * 120, 0.03, 'square', 0.07, i * 0.05); noise(0.12, 1800, 0.05, 'bandpass', 0.02); }, // ratchet clicks
   flow() { noise(0.5, 700, 0.12, 'bandpass', 0, 1100); }, // water rushing through the sluice
+  lap() { noise(0.4, 480, 0.07, 'lowpass', 0, 320); tone(240, 0.2, 'sine', 0.05, 0.05, 190); }, // M3: wait — water lapping the stone
   move() { tone(180, 0.14, 'sine', 0.2); noise(0.25, 500, 0.10, 'lowpass'); }, // hull knock + lap
-  moor() { tone(520, 0.08, 'triangle', 0.12); tone(390, 0.12, 'triangle', 0.1, 0.07); }, // rope over the bollard
+  wake() { noise(0.35, 620, 0.08, 'bandpass', 0, 900); }, // M3: hull wake trailing the move
+  moor() { tone(520, 0.08, 'triangle', 0.12); tone(390, 0.12, 'triangle', 0.1, 0.07); noise(0.1, 900, 0.05, 'bandpass', 0.02); }, // rope over the bollard
   denied() { tone(95, 0.16, 'sine', 0.24); noise(0.08, 300, 0.10, 'lowpass'); }, // dull gate thud
+  deniedLevels() { tone(150, 0.2, 'sine', 0.22, 0, 110); noise(0.18, 700, 0.10, 'bandpass', 0, 400); }, // M3: slosh against unequal levels
+  deniedGate() { tone(80, 0.18, 'sine', 0.26); tone(60, 0.22, 'sine', 0.16, 0.05); noise(0.1, 260, 0.12, 'lowpass'); }, // M3: timber gate thud
+  deniedDrift() { tone(190, 0.16, 'triangle', 0.16, 0, 140); noise(0.14, 550, 0.08, 'bandpass'); }, // M3: water sliding apart
+  deniedOccupied() { tone(130, 0.14, 'sine', 0.2); noise(0.12, 350, 0.12, 'lowpass'); tone(98, 0.18, 'sine', 0.14, 0.06); }, // M3: hull bump
   restart() { noise(0.28, 600, 0.12, 'bandpass', 0, 1800); tone(330, 0.22, 'triangle', 0.14, 0.08); tone(494, 0.3, 'triangle', 0.12, 0.18); }, // fresh water + bell
-  delivered() { tone(659, 0.25, 'sine', 0.18); tone(988, 0.35, 'sine', 0.14, 0.09); }, // summit bell
-  grounded() { noise(0.35, 900, 0.16, 'bandpass', 0, 200); tone(120, 0.3, 'sawtooth', 0.12, 0.05, 60); }, // hull scrape on stone
+  delivered() { tone(659, 0.25, 'sine', 0.18); tone(988, 0.35, 'sine', 0.14, 0.09); tone(1319, 0.3, 'sine', 0.08, 0.18); }, // summit bell + sparkle
+  grounded() { noise(0.35, 900, 0.16, 'bandpass', 0, 200); tone(120, 0.3, 'sawtooth', 0.12, 0.05, 60); noise(0.2, 1400, 0.08, 'highpass', 0.02); }, // hull scrape on stone + grit
   flood() { noise(0.6, 500, 0.2, 'bandpass', 0, 1600); tone(140, 0.4, 'sawtooth', 0.12, 0, 90); }, // water over the gates
+  spill() { noise(0.45, 1100, 0.14, 'bandpass', 0, 600); }, // M3: foam spilling over the gate tops
   win() { [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.3, 'triangle', 0.2, i * 0.11)); }, // bell peal
   lose() { tone(196, 0.3, 'sawtooth', 0.14); tone(131, 0.45, 'sawtooth', 0.12, 0.14); },
   lowTurns() { tone(660, 0.09, 'square', 0.10); tone(660, 0.09, 'square', 0.10, 0.12); },
@@ -138,8 +149,18 @@ function musicNote(freq, vol, dur = 0.6) {
   osc.connect(g); g.connect(masterGain);
   osc.start(t); osc.stop(t + dur + 0.05);
 }
+// M3: the canal music lifts with deliveries — pitch lift and
+// voices grow, and the tempo quickens (300 → 255 → 215 ms) so the
+// working feels brisker as barges come home. Scheduled with a
+// timeout chain so the tempo can follow the run live.
+function musicIntervalMs() {
+  const run = state.run || state.demoRun;
+  const d = run ? bargesDelivered(run) : 0;
+  return d === 0 ? 300 : d === 1 ? 255 : 215;
+}
 function musicTick() {
-  if (!audioCtx || !save.settings.music || save.settings.muted) return;
+  musicTimer = null;
+  if (!audioCtx || !save.settings.music || save.settings.muted) { audioState.musicPlaying = false; return; }
   const chord = CHORDS[Math.floor(musicStep / 4) % CHORDS.length];
   const lift = musicLift();
   const voices = musicVoices();
@@ -147,16 +168,19 @@ function musicTick() {
   musicNote(note, 0.045);
   if (voices >= 2) musicNote(note * 1.25, 0.026, 0.45);
   if (voices >= 3 && musicStep % 4 === 0) musicNote(chord[0] * 0.5, 0.055, 0.8);
+  if (voices >= 3 && musicStep % 8 === 6) musicNote(note * 2, 0.018, 0.3); // summit sparkle
   musicStep++;
+  musicTimer = setTimeout(musicTick, musicIntervalMs());
+  audioState.musicPlaying = true;
 }
 function setMusic(on) {
   save.settings.music = on;
   audioState.musicOn = on;
   if (on && audioCtx && !musicTimer) {
-    musicTimer = setInterval(musicTick, 300);
+    musicTimer = setTimeout(musicTick, 60);
     audioState.musicPlaying = true;
   } else if (!on && musicTimer) {
-    clearInterval(musicTimer);
+    clearTimeout(musicTimer);
     musicTimer = null;
     audioState.musicPlaying = false;
   }
@@ -188,7 +212,18 @@ const feel = {
   flashT: 0, flashMax: 0, flashColor: '255,240,220', zoomT: 0,
   particles: [], pops: [], shockwaves: [],
   motes: [], // ambient mist motes (screen space, always drifting)
+  // M3 feel tier: every event fires its full bundle (sound +
+  // particles + shake/flash + pop where the tier calls for it)
+  // inside the input frame. Flow streaks show where water IS
+  // moving after an action (post-action state, never an oracle);
+  // gate wobble answers a denied gate tap in the scene itself;
+  // ripples answer a wait so settling reads in under a second.
+  flowStreaks: [], // { boundary, dir, t, life } — downhill water motion
+  ripples: [], // { x, y, t, life } — expanding surface rings (wait/flow)
+  gateWobble: {}, // boundary i -> seconds of denied-gate wobble left
+  bobImpulse: {}, // barge idx -> extra bob amplitude (move/flow landing)
   fxCounts: { gate: 0, paddle: 0, flow: 0, move: 0, moor: 0, wait: 0, denied: 0, delivered: 0, solve: 0, fail: 0, restart: 0 },
+  deniedByReason: {}, // M3: each denial reason carries its own bundle
 };
 let fpsFrames = 0;
 let fpsTime = 0;
@@ -225,6 +260,10 @@ function clearTransient() {
   $('hud-toast').classList.add('hidden');
   clearTimeout(toast._t);
   feel.pops.length = 0;
+  feel.flowStreaks.length = 0;
+  feel.ripples.length = 0;
+  feel.gateWobble = {};
+  feel.bobImpulse = {};
 }
 function hudPulse(id) {
   const el = $(id);
@@ -336,6 +375,9 @@ function restartCurrent() {
   if (state.run) {
     const layout = computeLayout(state.run.canal);
     burst(layout.chambers[0].cx, layout.chambers[0].waterY, '#b9c4c4', 12);
+    // M3: a ripple sweep across every chamber as the fresh water lands.
+    for (const ch of layout.chambers) feel.ripples.push({ x: ch.cx, y: ch.waterY, t: 0, life: 0.7 });
+    feel.trauma = Math.min(1, feel.trauma + 0.08);
     toast(`Canal reset — full turns. ${state.run.canal.hint}`, 4200);
   }
 }
@@ -347,14 +389,40 @@ const FAIL_TEXT = {
 };
 function fireFailBundle(run) {
   feel.fxCounts.fail++;
-  if (run.failReason === 'grounded') sfx.grounded();
-  else if (run.failReason === 'flood') sfx.flood();
-  else sfx.lose();
-  feel.trauma = Math.min(1, feel.trauma + 0.6);
-  feel.flashColor = '120,160,200';
+  const layout = computeLayout(run.canal);
+  const { unitH } = layout;
+  // M3 large tier: each fail names itself in sound, scene and pop —
+  // grounded scrapes with stone grit and a hull tilt; flood spills
+  // foam over the gate tops; out-of-turns dims with a low bell.
+  if (run.failReason === 'grounded') {
+    sfx.grounded();
+    feel.flashColor = '200,150,110';
+    const g = run.barges.find((b) => !bargeFloats(run.canal, run, b));
+    if (g) {
+      const ch = layout.chambers[g.chamber];
+      burst(ch.cx, ch.bedY, '#b9c4c4', 16); // stone grit
+      burst(ch.cx, ch.bedY, '#7fb2d9', 10);
+      feel.shockwaves.push({ x: ch.cx, y: ch.bedY, t: 0, life: 0.5, screen: true });
+      feel.pops.push({ x: ch.cx, y: ch.bedY - unitH * 1.2, text: 'GROUNDED', t: 0, screen: true });
+    }
+  } else if (run.failReason === 'flood') {
+    sfx.flood();
+    sfx.spill();
+    feel.flashColor = '120,160,200';
+    for (const b of layout.boundaries) {
+      burst(b.x, b.gateY - unitH * 0.8, '#cfe8f7', 12); // foam over the gate tops
+      feel.ripples.push({ x: b.x, y: b.gateY, t: 0, life: 0.7 });
+    }
+    const full = layout.chambers.find((c) => c.i > 0 && c.i < run.canal.summit && run.depths[c.i] >= MAX_DEPTH) || layout.chambers[run.canal.summit];
+    feel.pops.push({ x: full.cx, y: layout.levelY(full.bed + MAX_DEPTH) - unitH * 0.5, text: 'OVERTOPPED', t: 0, screen: true });
+  } else {
+    sfx.lose();
+    feel.flashColor = '120,160,200';
+  }
+  feel.trauma = Math.min(1, feel.trauma + 0.65);
+  feel.hitStopT = Math.max(feel.hitStopT, 0.08);
   feel.flashT = save.settings.flash ? 0.35 : 0;
   feel.flashMax = 0.35;
-  const layout = computeLayout(run.canal);
   for (const b of run.barges) {
     const ch = layout.chambers[b.chamber];
     burst(ch.cx, ch.waterY, '#7fb2d9', 14);
@@ -511,12 +579,38 @@ function updateHud(pulse = false) {
   }
   if (hintEl.textContent !== hintText) hintEl.textContent = hintText;
   hintEl.classList.toggle('hint-warn', warn);
+  // M3 water readout: chamber depths as brass-stud pips, left (lower
+  // pound) to right (summit) — the water IS the progress, so the
+  // HUD mirrors the chambers themselves (state only, no oracle).
+  const waterEl = $('hud-water');
+  if (waterEl) {
+    const sel = run.barges[state.selected];
+    const parts = [];
+    for (let i = 0; i < run.depths.length; i++) {
+      const d = run.depths[i];
+      const pips = '●'.repeat(Math.max(0, Math.min(MAX_DEPTH, d))) + '○'.repeat(Math.max(0, MAX_DEPTH - d));
+      const here = sel && sel.chamber === i ? '▸' : '';
+      parts.push(`${here}${i === 0 ? 'Low' : i === run.canal.summit ? 'Sum' : 'L' + i} ${pips}`);
+    }
+    if (run.canal.sidePound) {
+      const sd = run.sideDepth;
+      parts.push(`Side ${'●'.repeat(Math.max(0, Math.min(MAX_DEPTH, sd))) + '○'.repeat(Math.max(0, MAX_DEPTH - sd))}`);
+    }
+    const waterText = parts.join(' · ');
+    if (waterEl.textContent !== waterText) {
+      waterEl.textContent = waterText;
+      if (pulse) hudPulse('hud-water');
+    }
+  }
   updateChips(run);
   updateControls(run);
 }
 
 // Depth-system chips: live state only. In M1 canals both systems are
-// locked — the chips stay "?" slots that name why.
+// locked — the chips stay "?" slots that name why. M3: when a system
+// is live the chip carries a gauge — a brass fill bar for the
+// reservoir, countdown pips for the current — so the gauge state
+// reads at a glance (world-visible state, never a next-step hint).
 function updateChips(run) {
   const resChip = $('chip-reservoir');
   const curChip = $('chip-current');
@@ -526,8 +620,15 @@ function updateChips(run) {
     resChip.classList.remove('live');
     resChip.title = 'The summit reservoir is locked in this canal';
   } else {
-    resChip.textContent = `Reservoir ${run.reservoir}/${run.canal.reservoir.capacity}`;
+    const cap = run.canal.reservoir.capacity;
+    const pct = Math.max(0, Math.min(100, (run.reservoir / cap) * 100));
+    const sig = `r${run.reservoir}/${cap}`;
+    if (resChip.dataset.sig !== sig) {
+      resChip.dataset.sig = sig;
+      resChip.innerHTML = `Reservoir ${run.reservoir}/${cap}<span class="gauge-bar"><span class="gauge-fill" style="width:${pct}%"></span></span>`;
+    }
     resChip.classList.add('live');
+    resChip.classList.toggle('gauge-low', run.reservoir <= Math.ceil(cap / 4));
     resChip.title = 'Summit water in hand — every unit drawn costs one';
   }
   if (!run.canal.current) {
@@ -535,10 +636,17 @@ function updateChips(run) {
     curChip.classList.remove('live');
     curChip.title = 'The downstream current is locked in this canal';
   } else {
-    const inTurns = run.canal.current.every - (run.turns % run.canal.current.every);
-    curChip.textContent = `Current · ${inTurns}`;
+    const every = run.canal.current.every;
+    const inTurns = every - (run.turns % every);
+    const sig = `c${inTurns}/${every}`;
+    if (curChip.dataset.sig !== sig) {
+      curChip.dataset.sig = sig;
+      const pips = Array.from({ length: every }, (_, k) => `<span class="gauge-pip${k < inTurns ? ' on' : ''}"></span>`).join('');
+      curChip.innerHTML = `Current · ${inTurns}<span class="gauge-pips">${pips}</span>`;
+    }
     curChip.classList.add('live');
-    curChip.title = `The current pushes unmoored barges downstream every ${run.canal.current.every} turns — next in ${inTurns}`;
+    curChip.classList.toggle('gauge-soon', inTurns === 1);
+    curChip.title = `The current pushes unmoored barges downstream every ${every} turns — next in ${inTurns}`;
   }
 }
 
@@ -635,17 +743,27 @@ function parseAction(s) {
   return null;
 }
 
+// M3 feel tiers (skill game-feel): small 0.10–0.20 trauma, medium
+// 0.30–0.50 + hit-stop, large 0.70–1.00 + stop. Every event fires
+// 5–8 layered responses inside the input frame: its own sound,
+// particles, shake, flash, pop, world motion (streaks/ripples/
+// wobble/bob) and the named toast — legible in under a second.
 function tryAct(action) {
   const run = state.run;
   if (!run || state.phase !== 'playing') return false;
   const beforeDelivered = bargesDelivered(run);
+  const beforeDepths = [...run.depths];
+  const beforeSide = run.sideDepth;
   const ok = act(run, action);
   const layout = computeLayout(run.canal);
+  const { unitH } = layout;
   if (!ok) {
-    // Denied bundle: thud + spray + small shake + the named reason,
+    // Denied bundle, per reason: distinct sound + spray + shake +
+    // scene answer (gate wobble / slosh) + the named reason toast,
     // all in the input frame — never silence.
     feel.fxCounts.denied++;
-    sfx.denied();
+    const reason = run.deniedReason || 'badaction';
+    feel.deniedByReason[reason] = (feel.deniedByReason[reason] || 0) + 1;
     feel.trauma = Math.min(1, feel.trauma + 0.18);
     let x = layout.chambers[0].cx, y = layout.chambers[0].waterY;
     if (action.type === 'gate' || action.type === 'paddle') {
@@ -655,61 +773,164 @@ function tryAct(action) {
       const ch = layout.chambers[run.barges[action.barge].chamber];
       x = ch.cx; y = ch.waterY;
     }
-    burst(x, y, '#b9c4c4', 7);
-    toast(DENIED_TEXT[run.deniedReason] || 'Action denied.');
+    if (reason === 'levels') {
+      sfx.deniedLevels();
+      burst(x, y, '#7fb2d9', 10);
+      feel.ripples.push({ x, y, t: 0, life: 0.5 });
+      feel.flashColor = '140,190,230';
+      feel.flashT = save.settings.flash ? 0.14 : 0;
+      feel.flashMax = 0.14;
+    } else if (reason === 'gateclosed') {
+      sfx.deniedGate();
+      if (action.type === 'move' && run.barges[action.barge]) {
+        const gate = Math.min(run.barges[action.barge].chamber, run.barges[action.barge].chamber + action.dir);
+        feel.gateWobble[gate] = 0.45;
+        const b = layout.boundaries[gate];
+        x = b.x; y = b.gateY;
+      } else if (action.type === 'gate') {
+        feel.gateWobble[action.i] = 0.45;
+      }
+      burst(x, y, '#9fb6c4', 8);
+      feel.flashColor = '200,170,120';
+      feel.flashT = save.settings.flash ? 0.12 : 0;
+      feel.flashMax = 0.12;
+    } else if (reason === 'drifted') {
+      sfx.deniedDrift();
+      burst(x, y, '#7fb2d9', 9);
+      feel.ripples.push({ x, y, t: 0, life: 0.5 });
+    } else if (reason === 'occupied') {
+      sfx.deniedOccupied();
+      burst(x, y, '#e8c96a', 8);
+      feel.trauma = Math.min(1, feel.trauma + 0.08);
+    } else {
+      sfx.denied();
+      burst(x, y, '#b9c4c4', 7);
+    }
+    toast(DENIED_TEXT[reason] || 'Action denied.');
     return false;
   }
   const ev = run.lastEvent || {};
   // Action bundle.
   if (ev.kind === 'gate') {
     feel.fxCounts.gate++;
-    sfx.gate();
-    feel.trauma = Math.min(1, feel.trauma + 0.08);
+    sfx.gate(ev.opened);
+    feel.trauma = Math.min(1, feel.trauma + 0.12);
     const b = layout.boundaries[ev.i];
-    burst(b.x, b.gateY, '#9fb6c4', 8);
+    burst(b.x, b.gateY, '#9fb6c4', 9);
+    burst(b.x, b.gateY - unitH * 0.9, '#6b7885', 5); // hinge dust
+    feel.ripples.push({ x: b.x, y: b.gateY + unitH * 0.4, t: 0, life: 0.55 });
+    feel.flashColor = '255,240,220';
+    feel.flashT = Math.max(feel.flashT, save.settings.flash ? 0.08 : 0);
+    feel.flashMax = Math.max(feel.flashMax, 0.08);
     toast(ev.opened ? `Gate ${ev.i + 1} open.` : `Gate ${ev.i + 1} shut.`, 1400);
   } else if (ev.kind === 'paddle' || ev.kind === 'sidePaddle') {
     feel.fxCounts.paddle++;
     sfx.paddle();
+    feel.trauma = Math.min(1, feel.trauma + 0.06);
     const b = ev.kind === 'paddle' ? layout.boundaries[ev.i] : layout.side;
-    if (b) burst(b.x, b.paddleY, '#e8c96a', 6);
+    if (b) {
+      burst(b.x, b.paddleY, '#e8c96a', 7); // brass sparks off the gear
+      feel.pops.push({ x: b.x, y: b.paddleY - unitH * 1.1, text: ev.opened ? 'RAISED' : 'LOWERED', t: 0, screen: true });
+    }
     toast(ev.opened ? 'Paddle raised — water will move.' : 'Paddle lowered.', 1400);
   } else if (ev.kind === 'move') {
     feel.fxCounts.move++;
     sfx.move();
+    sfx.wake();
+    feel.trauma = Math.min(1, feel.trauma + 0.14);
     const barge = run.barges[ev.barge];
     const ch = layout.chambers[barge.chamber];
-    burst(ch.cx, ch.waterY, '#7fb2d9', 10);
+    const fromCh = layout.chambers[ev.from];
+    burst(ch.cx, ch.waterY, '#7fb2d9', 11);
+    burst(fromCh.cx, fromCh.waterY, '#7fb2d9', 6); // wake left behind
+    feel.ripples.push({ x: ch.cx, y: ch.waterY, t: 0, life: 0.6 });
+    feel.bobImpulse[ev.barge] = 1;
     feel.hitStopT = Math.max(feel.hitStopT, 0.02);
     toast(`${barge.name} into the ${chamberName(run.canal, barge.chamber)}.`, 1600);
   } else if (ev.kind === 'moor') {
     feel.fxCounts.moor++;
     sfx.moor();
+    feel.trauma = Math.min(1, feel.trauma + 0.05);
     const barge = run.barges[ev.barge];
+    const ch = layout.chambers[barge.chamber];
+    burst(ch.cx + layout.chamberW * 0.3, ch.waterY - unitH * 0.8, '#f2e8d5', 7); // rope toss
+    feel.pops.push({ x: ch.cx, y: ch.waterY - unitH * 1.0, text: ev.moored ? 'MOORED' : 'CAST OFF', t: 0, screen: true });
     toast(ev.moored ? `${barge.name} moored fast.` : `${barge.name} cast off.`, 1400);
   } else if (ev.kind === 'wait') {
+    // M3: a wait is never dead air — lapping water, surface ripples
+    // at every open boundary, and the settle reads immediately.
     feel.fxCounts.wait++;
+    sfx.lap();
+    feel.trauma = Math.min(1, feel.trauma + 0.04);
+    let rippled = false;
+    for (const b of layout.boundaries) {
+      if (run.paddles[b.i] || run.gates[b.i]) {
+        feel.ripples.push({ x: b.x, y: b.gateY + unitH * 0.4, t: 0, life: 0.7 });
+        burst(b.x, b.gateY + unitH * 0.4, '#7fb2d9', 4);
+        rippled = true;
+      }
+    }
+    if (run.canal.sidePound && run.sidePaddle && layout.side) {
+      feel.ripples.push({ x: layout.side.cx, y: layout.side.waterY, t: 0, life: 0.7 });
+      rippled = true;
+    }
+    if (!rippled) {
+      for (const ch of layout.chambers) feel.ripples.push({ x: ch.cx, y: ch.waterY, t: 0, life: 0.6 });
+    }
     toast('Letting the water settle…', 1200);
   }
-  // Equalisation bundle: rushing water at every boundary that flowed.
+  // Equalisation bundle: rushing water at every boundary that flowed,
+  // a downhill streak showing the motion, and a depth pop on every
+  // chamber whose water changed (+1/−1 — what just happened, never
+  // where to act next).
   if (ev.flows && ev.flows.length > 0) {
     feel.fxCounts.flow++;
     sfx.flow();
+    feel.trauma = Math.min(1, feel.trauma + 0.1);
     for (const f of ev.flows) {
       if (f.from === 'side' || f.to === 'side') {
-        if (layout.side) burst(layout.side.x, layout.side.waterY, '#7fb2d9', 8);
+        if (layout.side) {
+          burst(layout.side.x, layout.side.waterY, '#7fb2d9', 9);
+          feel.flowStreaks.push({ boundary: -1, dir: f.from === 'side' ? -1 : 1, t: 0, life: 0.65 });
+          feel.ripples.push({ x: layout.side.cx, y: layout.side.waterY, t: 0, life: 0.55 });
+        }
       } else {
-        const b = layout.boundaries[Math.min(f.from, f.to)];
-        burst(b.x, b.gateY, '#7fb2d9', 8);
+        const bi = Math.min(f.from, f.to);
+        const b = layout.boundaries[bi];
+        burst(b.x, b.gateY, '#7fb2d9', 9);
+        feel.flowStreaks.push({ boundary: bi, dir: f.to > f.from ? 1 : -1, t: 0, life: 0.65 });
+        feel.ripples.push({ x: b.x, y: b.gateY + unitH * 0.4, t: 0, life: 0.55 });
       }
     }
+    run.depths.forEach((d, i) => {
+      const delta = d - beforeDepths[i];
+      if (delta !== 0 && i > 0 && i < run.canal.summit) {
+        const ch = layout.chambers[i];
+        feel.pops.push({ x: ch.cx, y: layout.levelY(i + d) - unitH * 0.35, text: delta > 0 ? '+1' : '−1', t: 0, screen: true });
+      }
+    });
+    if (run.canal.sidePound && run.sideDepth !== beforeSide && layout.side) {
+      const delta = run.sideDepth - beforeSide;
+      feel.pops.push({ x: layout.side.cx, y: layout.levelY(layout.side.bed + run.sideDepth) - unitH * 0.35, text: delta > 0 ? '+1' : '−1', t: 0, screen: true });
+    }
+    // Floating barges ride the new water — a visible bob on landing.
+    run.barges.forEach((b, bi) => {
+      if (b.chamber > 0 && b.chamber < run.canal.summit && run.depths[b.chamber] !== beforeDepths[b.chamber]) {
+        feel.bobImpulse[bi] = 1;
+      }
+    });
   }
   if (ev.reservoirDry) toast('The reservoir is dry — the summit gives no more water.', 2600);
   if (ev.drifts && ev.drifts.length > 0) {
+    sfx.wake();
+    feel.trauma = Math.min(1, feel.trauma + 0.22);
     for (const d of ev.drifts) {
       const barge = run.barges[d.barge];
       const ch = layout.chambers[barge.chamber];
-      burst(ch.cx, ch.waterY, '#7fb2d9', 10);
+      burst(ch.cx, ch.waterY, '#7fb2d9', 11);
+      feel.ripples.push({ x: ch.cx, y: ch.waterY, t: 0, life: 0.6 });
+      feel.bobImpulse[d.barge] = 1;
+      feel.pops.push({ x: ch.cx, y: ch.waterY - unitH * 1.0, text: 'DRIFTED', t: 0, screen: true });
       toast(`The current takes ${barge.name} downstream!`, 2600);
     }
   }
@@ -719,11 +940,15 @@ function tryAct(action) {
     sfx.delivered();
     feel.trauma = Math.min(1, feel.trauma + 0.3);
     feel.hitStopT = Math.max(feel.hitStopT, 0.045);
+    feel.flashColor = '255,230,180';
+    feel.flashT = Math.max(feel.flashT, save.settings.flash ? 0.18 : 0);
+    feel.flashMax = Math.max(feel.flashMax, 0.18);
     for (const b of run.barges) {
       if (bargeDelivered(run.canal, b)) {
         const ch = layout.chambers[b.chamber];
-        burst(ch.cx, ch.waterY, '#e8c96a', 14);
+        burst(ch.cx, ch.waterY, '#e8c96a', 16);
         feel.shockwaves.push({ x: ch.cx, y: ch.waterY, t: 0, life: 0.45, screen: true });
+        feel.ripples.push({ x: ch.cx, y: ch.waterY, t: 0, life: 0.7 });
         feel.pops.push({ x: ch.cx, y: ch.waterY - 24, text: 'DELIVERED', t: 0, screen: true });
       }
     }
@@ -1174,14 +1399,16 @@ function drawWater(g, layout, ch, depthVis, now) {
 // Timber mitre gates: two leaves meeting at the centre when shut,
 // swung flat into their recesses when open; balance beams reach
 // back over the towpath. Planks + iron straps, authored for this game.
-function drawGate(g, layout, b, openAmt) {
+// M3: a denied gate tap wobbles the leaves in the scene itself.
+function drawGate(g, layout, b, openAmt, now = 0) {
   const { unitH } = layout;
+  const wob = feel.gateWobble[b.i] ? Math.sin(now * 38) * unitH * 0.06 * (feel.gateWobble[b.i] / 0.45) : 0;
   const topY = layout.levelY(b.i + 1 + MAX_DEPTH + 0.35);
   const botY = layout.levelY(b.i);
   const h = botY - topY;
   const leafW = layout.chamberW * 0.24;
   const drawLeaf = (side) => {
-    const hingeX = b.x + side * leafW;
+    const hingeX = b.x + wob + side * leafW;
     // Shut: leaf reaches the centre line. Open: leaf folds back
     // against its recess (a thin sliver at the hinge).
     const tipX = hingeX - side * leafW * (1 - openAmt * 0.88);
@@ -1240,7 +1467,9 @@ function drawPaddleGear(g, layout, x, paddleY, raisedAmt, now) {
   g.beginPath();
   g.arc(x, wy, wr, 0, Math.PI * 2);
   g.stroke();
-  const rot = raisedAmt * Math.PI * 1.5 + now * 0.05;
+  // M3: the wheel spins while water is running through its sluice.
+  const flowing = feel.flowStreaks.length > 0;
+  const rot = raisedAmt * Math.PI * 1.5 + now * (flowing ? 2.6 : 0.05);
   g.lineWidth = Math.max(1.5, unitH * 0.045);
   for (let s = 0; s < 3; s++) {
     const a = rot + (s * Math.PI * 2) / 3;
@@ -1275,7 +1504,11 @@ function drawBarge(g, layout, run, vis, barge, idx, now) {
   const ch = layout.chambers[chIdx];
   const depth = vis.depths[chIdx];
   const floats = depth >= 1 || chIdx === 0 || chIdx === run.canal.summit;
-  const bob = floats ? Math.sin(now * 1.6 + idx * 2.1) * unitH * 0.035 : 0;
+  // M3: a move/flow landing kicks the bob for a moment; a grounded
+  // hull sits tilted on the stone so the fail reads in a still frame.
+  const impulse = feel.bobImpulse[idx] || 0;
+  const bob = floats ? Math.sin(now * (1.6 + impulse * 3) + idx * 2.1) * unitH * (0.035 + impulse * 0.09) : 0;
+  const tilt = floats ? 0 : (idx % 2 === 0 ? 1 : -1) * 0.045;
   const waterY = layout.levelY(chIdx + Math.max(depth, 0));
   const floorY = ch.bedY + unitH * 0.5;
   const off = bargeMateOffset(run, idx, chamberW, unitH);
@@ -1284,6 +1517,12 @@ function drawBarge(g, layout, run, vis, barge, idx, now) {
   const bx = layout.chambers[0].x0 + (vc + 0.5) * chamberW + off.dx;
   const L = chamberW * 0.86;
   const hullH = unitH * 0.42;
+  if (tilt !== 0) {
+    g.save();
+    g.translate(bx, hullY);
+    g.rotate(tilt);
+    g.translate(-bx, -hullY);
+  }
   const paint = barge.paint === 'castle'
     ? { hull: '#2e4a6b', trim: '#e8c96a', cabin: '#7a2e2e' }
     : barge.paint === 'willow'
@@ -1389,6 +1628,7 @@ function drawBarge(g, layout, run, vis, barge, idx, now) {
     g.arc(bx, hullY, L * 0.7, 0, Math.PI * 2);
     g.fill();
   }
+  if (tilt !== 0) g.restore();
 }
 
 function drawSidePound(g, layout, run, vis, now) {
@@ -1470,11 +1710,61 @@ function draw(run, vis, dt) {
     drawWater(ctx, layout, ch, vis.depths[ch.i], now);
   }
   for (const b of layout.boundaries) {
-    drawGate(ctx, layout, b, vis.gates[b.i]);
+    drawGate(ctx, layout, b, vis.gates[b.i], now);
     drawPaddleGear(ctx, layout, b.x, b.paddleY, vis.paddles[b.i], now);
   }
   // Barges (delivered glow under hull handled inside drawBarge).
   run.barges.forEach((barge, i) => drawBarge(ctx, layout, run, vis, barge, i, now));
+
+  // M3 flow streaks: dashes of water running downhill across every
+  // boundary that flowed this turn — post-action state showing where
+  // the water IS moving, fading inside a second. Never a hint.
+  for (const s of feel.flowStreaks) {
+    const k = s.t / s.life;
+    ctx.globalAlpha = Math.max(0, 1 - k) * 0.85;
+    ctx.strokeStyle = '#bfe2f7';
+    ctx.lineWidth = Math.max(1.5, unitH * 0.055);
+    ctx.lineCap = 'round';
+    if (s.boundary >= 0) {
+      const b = layout.boundaries[s.boundary];
+      const y = b.gateY + unitH * 0.15;
+      const span = layout.chamberW * 0.3;
+      const phase = (s.t * 2.2) % 1;
+      for (let d = 0; d < 3; d++) {
+        const off = ((phase + d / 3) % 1 - 0.5) * span * 2 * s.dir;
+        const cxp = b.x + off;
+        ctx.beginPath();
+        ctx.moveTo(cxp - span * 0.16 * s.dir, y);
+        ctx.lineTo(cxp + span * 0.16 * s.dir, y);
+        ctx.stroke();
+      }
+    } else if (layout.side) {
+      const y = layout.side.waterY;
+      const span = layout.chamberW * 0.25;
+      const phase = (s.t * 2.2) % 1;
+      for (let d = 0; d < 3; d++) {
+        const off = ((phase + d / 3) % 1 - 0.5) * span * 2 * s.dir;
+        const cxp = layout.side.cx + off;
+        ctx.beginPath();
+        ctx.moveTo(cxp - span * 0.16 * s.dir, y);
+        ctx.lineTo(cxp + span * 0.16 * s.dir, y);
+        ctx.stroke();
+      }
+    }
+  }
+  ctx.globalAlpha = 1;
+  // M3 ripples: expanding surface rings answering waits, flows,
+  // moves and denials so settling reads in under a second.
+  for (const r of feel.ripples) {
+    const k = r.t / r.life;
+    ctx.globalAlpha = Math.max(0, 1 - k) * 0.6;
+    ctx.strokeStyle = '#a8d4f0';
+    ctx.lineWidth = Math.max(1, unitH * 0.04 * (1 - k) + 0.5);
+    ctx.beginPath();
+    ctx.ellipse(r.x, r.y, k * unitH * 1.6 + 4, (k * unitH * 1.6 + 4) * 0.32, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
 
   // Midway-mooring plaques: a cream keeper's sign on the coping of
   // any chamber a barge must deliver to short of the summit, so the
@@ -1597,6 +1887,22 @@ function frame(now) {
     feel.shockwaves[i].t += rawDt;
     if (feel.shockwaves[i].t >= feel.shockwaves[i].life) feel.shockwaves.splice(i, 1);
   }
+  for (let i = feel.flowStreaks.length - 1; i >= 0; i--) {
+    feel.flowStreaks[i].t += rawDt;
+    if (feel.flowStreaks[i].t >= feel.flowStreaks[i].life) feel.flowStreaks.splice(i, 1);
+  }
+  for (let i = feel.ripples.length - 1; i >= 0; i--) {
+    feel.ripples[i].t += rawDt;
+    if (feel.ripples[i].t >= feel.ripples[i].life) feel.ripples.splice(i, 1);
+  }
+  for (const k of Object.keys(feel.gateWobble)) {
+    feel.gateWobble[k] -= rawDt;
+    if (feel.gateWobble[k] <= 0) delete feel.gateWobble[k];
+  }
+  for (const k of Object.keys(feel.bobImpulse)) {
+    feel.bobImpulse[k] -= rawDt * 1.4;
+    if (feel.bobImpulse[k] <= 0) delete feel.bobImpulse[k];
+  }
   for (const m of feel.motes) {
     m.x += m.vx * rawDt; m.y += m.vy * rawDt;
     if (m.y < -0.02) { m.y = 1.02; m.x = Math.random(); }
@@ -1691,6 +1997,13 @@ function info() {
     destMarkers: run.barges.filter((b) => b.dest !== run.canal.summit && !bargeDelivered(run.canal, b)).map((b) => ({ barge: b.name, chamber: b.dest })),
     selected: state.selected,
     reservoir: run.reservoir,
+    // M3 gauge states + water readout (HUD mirrors these live).
+    reservoirCap: run.canal.reservoir ? run.canal.reservoir.capacity : null,
+    currentEvery: run.canal.current ? run.canal.current.every : null,
+    currentIn: run.canal.current ? run.canal.current.every - (run.turns % run.canal.current.every) : null,
+    waterReadout: run.depths.map((d, i) => ({ chamber: i, depth: d })),
+    flowStreaks: feel.flowStreaks.length,
+    ripples: feel.ripples.length,
     layout: { chamberW: layout.chamberW, unitH: layout.unitH, portrait: layout.portrait, W: canvas.width, H: canvas.height, chambers: layout.chambers.map((c) => ({ x0: c.x0, x1: c.x1, cx: c.cx, bedY: c.bedY })) },
   };
 }
@@ -1727,14 +2040,18 @@ window.__stair = {
     zoomT: feel.zoomT, slowMoT: feel.slowMoT, particlesAlive: feel.particles.length,
     pops: feel.pops.length, shockwaves: feel.shockwaves.length,
     motes: feel.motes.length,
+    flowStreaks: feel.flowStreaks.length,
+    ripples: feel.ripples.length,
+    gateWobbles: Object.keys(feel.gateWobble).length,
     shakeSetting: save.settings.shake,
     shakeAmp: feel.trauma * feel.trauma * 12 * save.settings.shake,
     flashEnabled: save.settings.flash,
     fxCounts: { ...feel.fxCounts },
+    deniedByReason: { ...feel.deniedByReason },
     backdrop: !!backdropLayer.canvas,
     deliveredGlows: (state.run || state.demoRun) ? bargesDelivered(state.run || state.demoRun) : 0,
   }),
-  audio: () => ({ ...audioState, musicOn: save.settings.music, lift: musicLift(), voices: musicVoices() }),
+  audio: () => ({ ...audioState, musicOn: save.settings.music, lift: musicLift(), voices: musicVoices(), intervalMs: musicIntervalMs() }),
   fps: () => ({ fps: fpsShown }),
   startCanal,
   act: (a) => tryAct(typeof a === 'string' ? parseAction(a) : a),

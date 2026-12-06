@@ -78,6 +78,12 @@ body.high-contrast #hud .hud-left, body.high-contrast #hud .hud-center, body.hig
 #hud-turns.turns-warn { color: #f0c98a; }
 #hud-turns.turns-low { color: #ff9a7a; animation: turnsWarnPulse 0.9s ease-in-out infinite; display: inline-block; }
 #hud-hint { color: var(--amber); font-size: 0.85em; font-style: italic; text-align: center; }
+/* M3 water readout: brass-stud pips per chamber, lower → summit. */
+#hud-water {
+  color: var(--brass-light); font-size: 0.8em; letter-spacing: 1px;
+  text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;
+}
+@media (max-width: 900px) { #hud-water { font-size: 0.72em; } }
 /* Per-barge pips: little hull silhouettes that fill brass once that
    barge reaches the summit. */
 #hud-barge-pips { display: flex; gap: 6px; margin-top: 1px; min-height: 12px; }
@@ -112,6 +118,17 @@ body.high-contrast #hud .hud-left, body.high-contrast #hud .hud-center, body.hig
   border: 1px solid var(--brass); color: var(--text);
   background: linear-gradient(180deg, rgba(201, 162, 39, 0.25), rgba(201, 162, 39, 0.08));
 }
+/* M3 gauge states: reservoir fill bar + current countdown pips. */
+.gauge-bar {
+  display: inline-block; vertical-align: middle; width: 52px; height: 7px; margin-left: 6px;
+  background: rgba(0,0,0,0.5); border: 1px solid var(--brass-dark); border-radius: 4px; overflow: hidden;
+}
+.gauge-fill { display: block; height: 100%; background: linear-gradient(90deg, #2e6b94, #7fb2d9); transition: width 0.2s; }
+.locked-chip.gauge-low .gauge-fill { background: linear-gradient(90deg, #c0453a, #e08a3d); }
+.gauge-pips { display: inline-flex; gap: 3px; margin-left: 6px; vertical-align: middle; }
+.gauge-pip { width: 7px; height: 7px; border-radius: 50%; background: rgba(0,0,0,0.45); border: 1px solid var(--brass-dark); display: inline-block; }
+.gauge-pip.on { background: var(--brass-light); box-shadow: 0 0 5px rgba(232, 201, 106, 0.7); }
+.locked-chip.gauge-soon { border-color: #e08a3d; color: #f0c98a; }
 
 /* Brass control bar: gate + paddle toggles per boundary, barge
    select/move, wait. Sits bottom-center like the lock-side gear. */
