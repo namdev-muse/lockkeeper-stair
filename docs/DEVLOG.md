@@ -1,5 +1,16 @@
 # Lockkeeper's Stair — devlog
 
+## v0.2.0 — M2 canal craft (2026-12-07)
+
+The full twelve. Canal craft: nine new hand-crafted canals (4–12) complete the campaign in a strictly increasing solver-par curve (6 → 9 → 23 → 24 → 26 → 28 → 29 → 30 → 33 → 34 → 37 → 40), budgets at par + 10 throughout.
+
+**What's new in 0.2.0**:
+- 9 new canals with distinct identities: The Low Leat (side pound beside Lock 1, both barges below), Prime the Stair (dry staircase), The Uneven Stair (first four-lock stair, uneven water), The Midway Mooring (Willow delivers to Lock 2, not the summit — the brass bar names her mooring), The Four Stair (four locks, both below), The Brimming Stair (full chambers — drain before you fill), Three Abreast (three barges spread up the stair), The Queue (three-barge queue), The Summit Trial (dry stair, three barges below). Third narrowboat paint: Willow (green hull). Canal cards now name locks, side pounds and mid moorings.
+- Solver: barge-symmetry state keys (same-destination barges interchangeable) — Canal 3's exact solve drops from ~13s to ~3s, and the 12-canal certification stays tractable. Pars certified by probing ~50 candidate layouts; 5-lock multi-barge and 4-lock side-pound layouts were rejected (solver timeouts/OOM) in favour of fast-certifying 3–4-lock designs.
+- M4 seeds: side pounds beside Lock 2 (Canal 3) and Lock 1 (Canal 4) as routing seeds; reservoir + current remain locked in every canal (chips name their locks).
+
+**Gates**: smoke + bot re-run for 12 canals (solver clears all 12 in exactly par; random/greedy/spam/no-input fail everywhere); render check extended with Canal 7 (mid mooring) and Canal 12 (finale) deep links; size sweep with late-game captures.
+
 ## v0.1.0 — M1 core (2026-12-07)
 
 The first working. Lockkeeper's Stair is a 2D canal-lock water puzzle: one readable verb (WORK THE LOCK), discrete taps only, solver-certified pars, and a dusk canal identity — wet stone chambers, deep canal-blue water, timber mitre gates, brass paddle gear, painted narrowboats with roses-and-castles folk art. Built locally as the M1 core of the sprint; not yet deployed.
