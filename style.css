@@ -128,7 +128,7 @@ body.high-contrast #hud .hud-left, body.high-contrast #hud .hud-center, body.hig
   border: 2px solid var(--brass-dark); border-radius: 6px; padding: 6px 10px;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
 }
-#barge-label { font-weight: 700; letter-spacing: 1px; color: var(--brass-light); min-width: 64px; text-align: center; }
+#barge-label { font-weight: 700; letter-spacing: 1px; color: var(--brass-light); min-width: 110px; text-align: center; white-space: nowrap; }
 #controls button { padding: 8px 12px; font-size: 0.9em; }
 .boundary-group {
   display: flex; gap: 4px; align-items: center;

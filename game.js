@@ -1350,11 +1350,16 @@ function drawBarge(g, layout, run, vis, barge, idx, now) {
   g.moveTo(bx - L / 2 + L * 0.05, hullY - hullH * 0.5);
   g.lineTo(bx - L / 2 - L * 0.04, hullY - hullH * 1.15);
   g.stroke();
-  // Name board.
+  // Name board (+ midway mooring, so her destination rides with her).
   g.fillStyle = 'rgba(242,232,213,0.92)';
   g.font = `bold ${Math.max(9, unitH * 0.22)}px Georgia, serif`;
   g.textAlign = 'center';
   g.fillText(barge.name.toUpperCase(), bx, hullY - hullH * 0.18);
+  if (barge.dest !== run.canal.summit && !bargeDelivered(run.canal, barge)) {
+    g.fillStyle = '#f4d98a';
+    g.font = `bold ${Math.max(8, unitH * 0.17)}px Georgia, serif`;
+    g.fillText(`→ ${chamberName(run.canal, barge.dest).toUpperCase()}`, bx, hullY + hullH * 0.34);
+  }
   // Mooring rope to the bollard when moored.
   if (barge.moored) {
     g.strokeStyle = 'rgba(242,232,213,0.7)';
@@ -1470,6 +1475,32 @@ function draw(run, vis, dt) {
   }
   // Barges (delivered glow under hull handled inside drawBarge).
   run.barges.forEach((barge, i) => drawBarge(ctx, layout, run, vis, barge, i, now));
+
+  // Midway-mooring plaques: a cream keeper's sign on the coping of
+  // any chamber a barge must deliver to short of the summit, so the
+  // destination reads in the scene (state, never a next-step hint).
+  for (const barge of run.barges) {
+    if (barge.dest === run.canal.summit || bargeDelivered(run.canal, barge)) continue;
+    const ch = layout.chambers[barge.dest];
+    const signY = layout.levelY(ch.bed + MAX_DEPTH + 0.55) + unitH * 0.22;
+    const label = `${barge.name.toUpperCase()} MOORS HERE`;
+    ctx.font = `bold ${Math.max(8, unitH * 0.16)}px Georgia, serif`;
+    const tw = ctx.measureText(label).width + unitH * 0.3;
+    ctx.fillStyle = 'rgba(242,232,213,0.95)';
+    ctx.fillRect(ch.cx - tw / 2, signY, tw, unitH * 0.3);
+    ctx.strokeStyle = '#8a6d1a';
+    ctx.lineWidth = Math.max(1.5, unitH * 0.04);
+    ctx.strokeRect(ch.cx - tw / 2, signY, tw, unitH * 0.3);
+    ctx.fillStyle = '#22303c';
+    ctx.textAlign = 'center';
+    ctx.fillText(label, ch.cx, signY + unitH * 0.21);
+    // Brass mooring bollard beside the sign.
+    ctx.fillStyle = '#c9a227';
+    ctx.fillRect(ch.cx + tw / 2 + unitH * 0.08, signY - unitH * 0.06, unitH * 0.12, unitH * 0.36);
+    ctx.beginPath();
+    ctx.arc(ch.cx + tw / 2 + unitH * 0.14, signY - unitH * 0.06, unitH * 0.09, 0, Math.PI * 2);
+    ctx.fill();
+  }
 
   // Shockwave rings (screen space).
   for (const s of feel.shockwaves) {
@@ -1657,6 +1688,7 @@ function info() {
     sidePaddle: run.sidePaddle,
     sideDepth: run.sideDepth,
     barges: run.barges.map((b) => ({ name: b.name, chamber: b.chamber, dest: b.dest, moored: b.moored, delivered: bargeDelivered(run.canal, b) })),
+    destMarkers: run.barges.filter((b) => b.dest !== run.canal.summit && !bargeDelivered(run.canal, b)).map((b) => ({ barge: b.name, chamber: b.dest })),
     selected: state.selected,
     reservoir: run.reservoir,
     layout: { chamberW: layout.chamberW, unitH: layout.unitH, portrait: layout.portrait, W: canvas.width, H: canvas.height, chambers: layout.chambers.map((c) => ({ x0: c.x0, x1: c.x1, cx: c.cx, bedY: c.bedY })) },
