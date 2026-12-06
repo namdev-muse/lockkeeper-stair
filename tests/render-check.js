@@ -352,6 +352,10 @@ try {
     window.__stair.selectBarge(2);
     return /Willow → Lock 2/.test(document.getElementById('barge-label').textContent);
   }), await page.evaluate(() => document.getElementById('barge-label').textContent));
+  check('mid-mooring plaque marks Lock 2 in the scene (destMarkers hook)', await page.evaluate(() => {
+    const m = window.__stair.info().destMarkers;
+    return m.length === 1 && m[0].barge === 'Willow' && m[0].chamber === 2;
+  }));
   await shot(page, 'canal7-1280x720.png');
 
   await page.goto(`http://127.0.0.1:${port}/?canal=12`, { waitUntil: 'domcontentloaded', timeout: 30000 });
