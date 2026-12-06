@@ -1,5 +1,16 @@
 # Lockkeeper's Stair — devlog
 
+## v0.3.0 — M3 feel & juice (2026-12-07)
+
+Every event now fires its full bundle inside the input frame — sound, particles, shake/flash, a pop where the tier calls for it, and motion in the scene itself. Nothing is dead air: a wait laps and ripples, a denied gate wobbles, water that flowed streaks downhill and pops its depth change.
+
+**What's new in 0.3.0**:
+- Full feedback tier per event: gate (creak up/shut down + hinge dust + ripple), paddle (ratchet + brass sparks + RAISED/LOWERED pop), flow (rush + downhill streaks + +1/−1 depth pops + barge bob), move (hull knock + wake + splash ripple), moor (rope toss + MOORED pop), wait (lapping water + surface ripples at every open boundary), denied per reason (levels slosh / gate thud + leaf wobble / drift slide / occupied bump — each still names its reason in the toast, free), grounded (scrape + stone grit + tilted hull + GROUNDED pop), flood (spill foam over the gate tops + OVERTOPPED pop), delivery (bell + sparkle + shockwave), restart (ripple sweep across every chamber). Paddle wheels spin while water runs.
+- HUD readout: water/turns/score — a brass-stud water line mirrors every chamber's depth (lower pound → summit, selected barge marked) beside turns-left and score; reservoir/current chips carry gauge states (fill bar / countdown pips) when those systems are live, "?" locks while sealed.
+- Music lift: generative canal music quickens as barges come home (300 → 255 → 215 ms steps) on top of the pitch/voice lift, with a summit sparkle at two-plus delivered.
+
+**Gates**: smoke 173/173 (M3 event-naming checks added), bot all gates (solver clears all 12 at par; random/greedy/spam/no-input fail), render-check 75/75 (M3 bundle assertions incl. grounded fail + water readout + denied-by-reason), size sweep inspected by eye at 1280×720 / 2560×1080 / 1080×2340.
+
 ## v0.2.0 — M2 canal craft (2026-12-07)
 
 The full twelve. Canal craft: nine new hand-crafted canals (4–12) complete the campaign in a strictly increasing solver-par curve (6 → 9 → 23 → 24 → 26 → 28 → 29 → 30 → 33 → 34 → 37 → 40), budgets at par + 10 throughout.
