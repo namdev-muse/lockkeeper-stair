@@ -1,4 +1,4 @@
-// Lockkeeper's Stair v0.2.0 — smoke tests for the pure sim (physics.js).
+// Lockkeeper's Stair v0.3.0 — smoke tests for the pure sim (physics.js).
 // Run: node tests/smoke.js
 import {
   VERSION, CANALS, canalById, parseCanal, createRun, startRun, act,
@@ -22,7 +22,7 @@ function check(name, cond, extra) {
 }
 
 console.log('smoke: Lockkeeper\'s Stair ' + VERSION);
-check('version is 0.2.0', VERSION === '0.2.0', VERSION);
+check('version is 0.3.0', VERSION === '0.3.0', VERSION);
 
 // Synthetic canal builder for rule tests (same parse shape as the
 // shipped canals).
@@ -335,6 +335,42 @@ check('allActions covers gates, paddles, moves, moor, wait', (() => {
   const run = createRun(canal);
   act(run, { type: 'wait' }); // current fires, gate shut
   check('current: a closed gate holds the barge', run.barges[0].chamber === 1 && run.lastEvent.drifts.length === 0);
+}
+
+// --- M3 feel tier: every event is named for its feedback bundle -----------------
+{
+  // Each successful action kind lands a named lastEvent the shell
+  // turns into a full bundle (sound + particles + shake + pop).
+  const canal = synthetic({ locks: 2, startDepths: [1, 0], sidePound: { chamber: 2, startDepth: 3 }, barges: [{ name: 'A', start: 0 }], budget: 60 });
+  const run = createRun(canal);
+  act(run, { type: 'gate', i: 0 });
+  check('M3: gate event named with opened flag', run.lastEvent.kind === 'gate' && run.lastEvent.opened === true);
+  act(run, { type: 'move', barge: 0, dir: 1 });
+  check('M3: move event names barge + from/to', run.lastEvent.kind === 'move' && run.lastEvent.barge === 0 && run.lastEvent.from === 0 && run.lastEvent.to === 1);
+  act(run, { type: 'moor', barge: 0 });
+  check('M3: moor event names moored state', run.lastEvent.kind === 'moor' && run.lastEvent.moored === true);
+  act(run, { type: 'sidePaddle' });
+  check('M3: sidePaddle event named with flow into its chamber',
+    run.lastEvent.kind === 'sidePaddle' && run.lastEvent.flows.some((f) => f.from === 'side'));
+  act(run, { type: 'wait' });
+  check('M3: wait event named (settle bundle hook)', run.lastEvent.kind === 'wait');
+  act(run, { type: 'paddle', i: 2 });
+  check('M3: paddle event named with flows', run.lastEvent.kind === 'paddle' && Array.isArray(run.lastEvent.flows));
+  // Denial reasons stay distinct so each gets its own bundle + toast.
+  const reasons = new Set();
+  const r2 = createRun(synthetic({ locks: 2, startDepths: [1, 0], barges: [{ name: 'A', start: 0 }, { name: 'B', start: 1 }], budget: 60 }));
+  act(r2, { type: 'gate', i: 2 }); reasons.add(r2.deniedReason);
+  act(r2, { type: 'move', barge: 0, dir: 1 }); reasons.add(r2.deniedReason);
+  act(r2, { type: 'gate', i: 0 });
+  act(r2, { type: 'move', barge: 0, dir: 1 }); reasons.add(r2.deniedReason);
+  check('M3: denial reasons are distinct (levels/gateclosed/occupied)', reasons.has('levels') && reasons.has('gateclosed') && reasons.has('occupied'), [...reasons].join(','));
+  // Fail events name their cause for the large-tier bundle.
+  const rf = createRun(synthetic({ locks: 2, startDepths: [3, 3], barges: [{ name: 'A', start: 0 }], budget: 60 }));
+  act(rf, { type: 'paddle', i: 1 });
+  check('M3: flood fail names its reason', rf.phase === 'lost' && rf.failReason === 'flood');
+  const rg = createRun(synthetic({ locks: 2, startDepths: [1, 1], barges: [{ name: 'A', start: 2 }], budget: 60 }));
+  act(rg, { type: 'paddle', i: 1 });
+  check('M3: grounded fail names barge + reason', rg.phase === 'lost' && rg.failReason === 'grounded' && rg.lastEvent.grounded === 0);
 }
 
 console.log(`smoke: ${passed}/${passed + failed} passed`);

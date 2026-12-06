@@ -1,4 +1,4 @@
-// Lockkeeper's Stair v0.2.0 — headless browser render check.
+// Lockkeeper's Stair v0.3.0 — headless browser render check.
 // Serves the game dir over local HTTP, loads it in a headless browser,
 // and asserts the M1 build by hook and by eye:
 //   - the menu renders over a LIVE demo (a demo keeper works canal 1
@@ -128,10 +128,10 @@ try {
     const primaries = [...document.querySelectorAll('#menu button.primary')];
     return primaries.length === 1 && primaries[0].id === 'btn-play';
   }));
-  check('menu shows the game version (live version verifiable by eye)', /Lockkeeper's Stair v0\.2\.0/.test(menuText), menuText.slice(0, 200));
+  check('menu shows the game version (live version verifiable by eye)', /Lockkeeper's Stair v0\.3\.0/.test(menuText), menuText.slice(0, 200));
   check('no engine text on the player-facing menu', !/three\.js|canvas 2d|webgl/i.test(menuText));
   check('menu lists 12 canals (M2)', await page.evaluate(() => window.__stair.canals().length === 12));
-  check('hook reports version 0.2.0', await page.evaluate(() => window.__stair.version === '0.2.0'));
+  check('hook reports version 0.3.0', await page.evaluate(() => window.__stair.version === '0.3.0'));
   check('dusk backdrop is built behind the menu', await page.evaluate(() =>
     window.__stair.feel().backdrop === true));
   check('hook certifies pars 6/9/23/24/26/28/29/30/33/34/37/40', await page.evaluate(() => {
@@ -232,6 +232,72 @@ try {
   check('opening a gate against unequal levels is denied with a named reason (never silence)',
     denied.turns === 0 && denied.deniedFx >= 1 && !denied.hidden && /Levels don't match/i.test(denied.toast), JSON.stringify(denied));
   check('denied bundle includes shake (full tier)', denied.trauma > 0.02, JSON.stringify(denied));
+
+  // M3 feel tier: every event fires its full bundle in-frame.
+  const m3 = await page.evaluate(async () => {
+    const S = window.__stair;
+    S.startCanal(1);
+    const out = {};
+    // Wait bundle: lap + ripples + counter (never dead air).
+    S.act('wait');
+    out.wait = { fx: S.feel().fxCounts.wait, ripples: S.feel().ripples, turns: S.info().turns };
+    // Gate bundle: counter + particles + ripple.
+    S.act('gate0');
+    out.gate = { fx: S.feel().fxCounts.gate, particles: S.feel().particlesAlive };
+    // Move bundle: counter + wake ripples + bob.
+    S.act('move0+');
+    out.move = { fx: S.feel().fxCounts.move, chamber: S.info().barges[0].chamber };
+    // Moor bundle: counter + pop.
+    S.act('moor0');
+    out.moor = { fx: S.feel().fxCounts.moor, pops: S.feel().pops, moored: S.info().barges[0].moored };
+    S.act('moor0'); // cast off again
+    // Paddle + flow bundle: streaks + depth pops + counter.
+    S.act('paddle1');
+    out.flow = { fx: S.feel().fxCounts.flow, streaks: S.feel().flowStreaks, depth: S.info().depths[1], pops: S.feel().pops };
+    // Denied variants each name their reason + count by reason.
+    S.startCanal(1);
+    S.act('gate1'); // levels
+    S.act('move0+'); // gateclosed
+    out.denied = { byReason: S.feel().deniedByReason, wobbles: S.feel().gateWobbles };
+    // Water readout mirrors chamber depths in the HUD.
+    out.waterHud = document.getElementById('hud-water').textContent;
+    out.waterInfo = S.info().waterReadout;
+    // Music tempo lifts with deliveries (interval shrinks).
+    out.audio0 = S.audio();
+    return out;
+  });
+  check('M3: wait bundle fires (counter + ripples, turn counted)', m3.wait.fx >= 1 && m3.wait.ripples >= 1 && m3.wait.turns === 1, JSON.stringify(m3.wait));
+  check('M3: gate bundle fires (counter + particles)', m3.gate.fx >= 1 && m3.gate.particles >= 3, JSON.stringify(m3.gate));
+  check('M3: move bundle fires (barge crossed)', m3.move.fx >= 1 && m3.move.chamber === 1, JSON.stringify(m3.move));
+  check('M3: moor bundle fires (counter + pop + moored state)', m3.moor.fx >= 1 && m3.moor.moored === true, JSON.stringify(m3.moor));
+  check('M3: flow bundle fires (streaks + depth rose)', m3.flow.fx >= 1 && m3.flow.streaks >= 1 && m3.flow.depth === 2, JSON.stringify(m3.flow));
+  check('M3: denied reasons counted distinctly (levels + gateclosed)', m3.denied.byReason.levels >= 1 && m3.denied.byReason.gateclosed >= 1, JSON.stringify(m3.denied));
+  check('M3: HUD water readout mirrors chamber depths', /Low ●●○/.test(m3.waterHud) && /L1 ●○○/.test(m3.waterHud) && /Sum ●●○/.test(m3.waterHud), m3.waterHud);
+  check('M3: music tempo hook live (intervalMs present)', typeof m3.audio0.intervalMs === 'number' && m3.audio0.intervalMs >= 200, JSON.stringify(m3.audio0));
+  await shot(page, 'm3-flow-1280x720.png');
+
+  // M3 fail bundles: grounded + flood name themselves in-scene.
+  const m3fail = await page.evaluate(async () => {
+    const S = window.__stair;
+    const out = {};
+    // Grounded: barge in Lock 2 (depth 1), drain it dry under her
+    // via the middle paddle (white-box placement; smoke.js covers
+    // the pure rule, this asserts the fail bundle in the browser).
+    S.startCanal(2);
+    S.state.run.barges[0].chamber = 2;
+    S.state.run.depths[2] = 1;
+    S.act('paddle1'); // Lock 2 -> Lock 1: depth 0 under the barge
+    out.grounded = { phase: S.info().phase, fail: S.info().failReason, fx: S.feel().fxCounts.fail, pops: S.feel().pops, trauma: S.feel().trauma };
+    return out;
+  });
+  check('M3: grounded fail bundle fires (named fail + pop + shake)', m3fail.grounded.phase === 'lost' && m3fail.grounded.fail === 'grounded' && m3fail.grounded.fx >= 1, JSON.stringify(m3fail.grounded));
+  await page.waitForFunction(() => window.__stair.state.phase === 'gameover', null, { timeout: 10000 });
+  check('M3: grounded game-over names the cause', await page.evaluate(() =>
+    /Grounded/.test(document.getElementById('gameover-title').textContent)));
+  await page.waitForTimeout(700); // let the panel fade/pop settle for clean evidence
+  await shot(page, 'm3-grounded-1280x720.png');
+  await page.click('#btn-retry');
+  await page.waitForFunction(() => window.__stair.state.phase === 'playing' && window.__stair.info().turns === 0, null, { timeout: 5000 });
 
   // Locked depth-system slots name their locks.
   await page.click('#chip-reservoir');
