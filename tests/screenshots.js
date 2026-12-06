@@ -1,7 +1,8 @@
-// Lockkeeper's Stair v0.1.0 — size sweep screenshots.
+// Lockkeeper's Stair v0.2.0 — size sweep screenshots.
 // Serves the game dir over local HTTP and captures the menu + gameplay
 // at 1280x720, 2560x1080 and 1080x2340 (portrait), plus canal 2,
-// canal 3 (side pound) and a fail state at 1280x720 (active-play
+// canal 3 (side pound), canal 7 (mid mooring), canal 12 (finale)
+// and a fail state at 1280x720 (active-play
 // evidence). Inspect every shot by eye: no clipped or overlapping
 // elements, no cut-off text, HUD fits. The 1280x720 menu + gameplay
 // shots are also copied to docs/screenshots/ for the README.
@@ -92,7 +93,7 @@ try {
           1: { score: 2000, turns: 6, rank: 'S' },
           2: { score: 2000, turns: 9, rank: 'S' },
         },
-        unlocked: 3,
+        unlocked: 12,
         settings: { volume: 0.8, shake: 1, music: true, sfx: true, flash: true, muted: false, textSize: 'normal', contrast: false },
       }));
     });
@@ -122,6 +123,16 @@ try {
       await page.evaluate(() => { window.__stair.act('gate0'); window.__stair.act('sidePaddle'); window.__stair.act('paddle3'); });
       await page.waitForTimeout(1200);
       await page.screenshot({ timeout: 300000, path: path.join(SHOTS_DIR, 'canal3-1280x720.png') });
+      await page.goto(`http://127.0.0.1:${port}/?canal=7`, { waitUntil: 'domcontentloaded', timeout: 30000 });
+      await page.waitForFunction(() => window.__stair.state.phase === 'playing' && window.__stair.state.canalId === 7, null, { timeout: 5000 });
+      await page.evaluate(() => { window.__stair.act('gate0'); window.__stair.act('move0+'); window.__stair.act('paddle1'); });
+      await page.waitForTimeout(1200);
+      await page.screenshot({ timeout: 300000, path: path.join(SHOTS_DIR, 'canal7-1280x720.png') });
+      await page.goto(`http://127.0.0.1:${port}/?canal=12`, { waitUntil: 'domcontentloaded', timeout: 30000 });
+      await page.waitForFunction(() => window.__stair.state.phase === 'playing' && window.__stair.state.canalId === 12, null, { timeout: 5000 });
+      await page.evaluate(() => { window.__stair.act('paddle3'); window.__stair.act('wait'); window.__stair.act('paddle2'); });
+      await page.waitForTimeout(1200);
+      await page.screenshot({ timeout: 300000, path: path.join(SHOTS_DIR, 'canal12-1280x720.png') });
       // Motion sequence for the signature water rise (paddle raised →
       // water climbing → settled), 3 frames across one equalisation.
       await page.goto(`http://127.0.0.1:${port}/?canal=1`, { waitUntil: 'domcontentloaded', timeout: 30000 });

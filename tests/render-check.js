@@ -1,9 +1,9 @@
-// Lockkeeper's Stair v0.1.0 — headless browser render check.
+// Lockkeeper's Stair v0.2.0 — headless browser render check.
 // Serves the game dir over local HTTP, loads it in a headless browser,
 // and asserts the M1 build by hook and by eye:
 //   - the menu renders over a LIVE demo (a demo keeper works canal 1
 //     along the solver route behind the panels), with the version
-//     visible, one clear primary Play action, and 3 canal cards
+//     visible, one clear primary Play action, and 12 canal cards
 //   - Play starts canal 1 with the HUD; real control-bar taps, real
 //     canvas taps on gates/paddles/barges and real keys all act
 //   - named denied cues: opening a gate against unequal levels names
@@ -128,16 +128,16 @@ try {
     const primaries = [...document.querySelectorAll('#menu button.primary')];
     return primaries.length === 1 && primaries[0].id === 'btn-play';
   }));
-  check('menu shows the game version (live version verifiable by eye)', /Lockkeeper's Stair v0\.1\.0/.test(menuText), menuText.slice(0, 200));
+  check('menu shows the game version (live version verifiable by eye)', /Lockkeeper's Stair v0\.2\.0/.test(menuText), menuText.slice(0, 200));
   check('no engine text on the player-facing menu', !/three\.js|canvas 2d|webgl/i.test(menuText));
-  check('menu lists 3 canals (M1)', await page.evaluate(() => window.__stair.canals().length === 3));
-  check('hook reports version 0.1.0', await page.evaluate(() => window.__stair.version === '0.1.0'));
+  check('menu lists 12 canals (M2)', await page.evaluate(() => window.__stair.canals().length === 12));
+  check('hook reports version 0.2.0', await page.evaluate(() => window.__stair.version === '0.2.0'));
   check('dusk backdrop is built behind the menu', await page.evaluate(() =>
     window.__stair.feel().backdrop === true));
-  check('hook certifies pars 6/9/23', await page.evaluate(() => {
+  check('hook certifies pars 6/9/23/24/26/28/29/30/33/34/37/40', await page.evaluate(() => {
     const cs = window.__stair.canals();
-    const want = [6, 9, 23];
-    return cs.length === 3 && cs.every((c, i) => c.parTurns === want[i]);
+    const want = [6, 9, 23, 24, 26, 28, 29, 30, 33, 34, 37, 40];
+    return cs.length === 12 && cs.every((c, i) => c.parTurns === want[i]);
   }));
   const demo1 = await page.evaluate(() => ({ info: window.__stair.info() }));
   check('live demo runs behind the menu (barge + water present)', demo1.info.total >= 1 && demo1.info.depths.length >= 3, JSON.stringify(demo1));
@@ -163,10 +163,10 @@ try {
   await page.click('#btn-canals');
   await page.waitForFunction(() => !document.getElementById('canals').classList.contains('hidden'), null, { timeout: 5000 });
   await page.waitForTimeout(1200);
-  check('canal select shows 3 canal cards', await page.evaluate(() => document.querySelectorAll('#canal-grid .level-card').length === 3));
-  check('canal 1 unlocked, canals 2-3 locked on a fresh save', await page.evaluate(() => {
+  check('canal select shows 12 canal cards', await page.evaluate(() => document.querySelectorAll('#canal-grid .level-card').length === 12));
+  check('canal 1 unlocked, canals 2-12 locked on a fresh save', await page.evaluate(() => {
     const cards = [...document.querySelectorAll('#canal-grid .level-card')];
-    return cards.length === 3 && !cards[0].disabled && cards.slice(1).every((c) => c.disabled);
+    return cards.length === 12 && !cards[0].disabled && cards.slice(1).every((c) => c.disabled);
   }));
   await shot(page, 'canals-1280x720.png');
   await page.click('#btn-canals-back');
@@ -341,13 +341,34 @@ try {
   }));
   await shot(page, 'canal3-1280x720.png');
 
+  await page.goto(`http://127.0.0.1:${port}/?canal=7`, { waitUntil: 'domcontentloaded', timeout: 30000 });
+  await page.waitForFunction(() => window.__stair && window.__stair.state.phase === 'playing' && window.__stair.state.canalId === 7, null, { timeout: 60000 });
+  check('?canal=7 jumps into the mid-mooring canal (3 barges, Willow dest Lock 2)', await page.evaluate(() => {
+    const i = window.__stair.info();
+    const willow = i.barges.find((b) => b.name === 'Willow');
+    return i.total === 3 && willow && willow.dest === 2;
+  }));
+  check('barge label names the mid mooring when Willow is selected', await page.evaluate(() => {
+    window.__stair.selectBarge(2);
+    return /Willow → Lock 2/.test(document.getElementById('barge-label').textContent);
+  }), await page.evaluate(() => document.getElementById('barge-label').textContent));
+  await shot(page, 'canal7-1280x720.png');
+
+  await page.goto(`http://127.0.0.1:${port}/?canal=12`, { waitUntil: 'domcontentloaded', timeout: 30000 });
+  await page.waitForFunction(() => window.__stair && window.__stair.state.phase === 'playing' && window.__stair.state.canalId === 12, null, { timeout: 60000 });
+  check('?canal=12 jumps into the finale (3 barges, dry stair)', await page.evaluate(() => {
+    const i = window.__stair.info();
+    return i.total === 3 && i.depths[1] === 0 && i.depths[2] === 0 && i.depths[3] === 0 && i.turnsLeft === 50;
+  }));
+  await shot(page, 'canal12-1280x720.png');
+
   await page.goto(`http://127.0.0.1:${port}/?unlock=1`, { waitUntil: 'domcontentloaded', timeout: 30000 });
   await page.waitForFunction(() => window.__stair && window.__stair.state.phase === 'menu', null, { timeout: 60000 });
   await page.click('#btn-canals');
   await page.waitForFunction(() => !document.getElementById('canals').classList.contains('hidden'), null, { timeout: 5000 });
   check('?unlock=1 unlocks all canal cards', await page.evaluate(() => {
     const cards = [...document.querySelectorAll('#canal-grid .level-card')];
-    return cards.length === 3 && cards.every((c) => !c.disabled);
+    return cards.length === 12 && cards.every((c) => !c.disabled);
   }));
   await page.click('#btn-canals-back');
   await page.waitForFunction(() => window.__stair.state.phase === 'menu', null, { timeout: 5000 });

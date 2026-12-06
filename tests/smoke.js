@@ -1,4 +1,4 @@
-// Lockkeeper's Stair v0.1.0 — smoke tests for the pure sim (physics.js).
+// Lockkeeper's Stair v0.2.0 — smoke tests for the pure sim (physics.js).
 // Run: node tests/smoke.js
 import {
   VERSION, CANALS, canalById, parseCanal, createRun, startRun, act,
@@ -22,7 +22,7 @@ function check(name, cond, extra) {
 }
 
 console.log('smoke: Lockkeeper\'s Stair ' + VERSION);
-check('version is 0.1.0', VERSION === '0.1.0', VERSION);
+check('version is 0.2.0', VERSION === '0.2.0', VERSION);
 
 // Synthetic canal builder for rule tests (same parse shape as the
 // shipped canals).
@@ -43,14 +43,18 @@ function synthetic(def) {
 }
 
 // --- canal data sanity --------------------------------------------------------
-check('3 canals defined (M1)', CANALS.length === 3);
+check('12 canals defined (M2)', CANALS.length === 12);
 check('solver pars strictly increasing (difficulty curve)',
   CANALS.every((c, i) => i === 0 || c.parTurns > CANALS[i - 1].parTurns),
   CANALS.map((c) => c.parTurns).join(','));
-check('pars are 6/9/23', CANALS.map((c) => c.parTurns).join(',') === '6,9,23',
+check('pars are 6/9/23/24/26/28/29/30/33/34/37/40', CANALS.map((c) => c.parTurns).join(',') === '6,9,23,24,26,28,29,30,33,34,37,40',
   CANALS.map((c) => c.parTurns).join(','));
-check('M1: reservoir + current locked off in every shipped canal (seeded systems)',
+check('M2: reservoir + current locked off in every shipped canal (seeded systems)',
   CANALS.every((c) => c.reservoir === null && c.current === null));
+check('M2: canal 7 carries the mid-stair mooring (Willow dest Lock 2)',
+  (() => { const c = canalById(7); return c && c.barges.length === 3 && c.barges[2].name === 'Willow' && c.barges[2].dest === 2; })());
+check('M2: side pounds seed canals 3 (Lock 2) and 4 (Lock 1)',
+  canalById(3).sidePound.chamber === 2 && canalById(4).sidePound.chamber === 1);
 for (const c of CANALS) {
   check(`canal ${c.id} ${c.name}: budget is par + 10`, c.budget === c.parTurns + 10, `budget=${c.budget} par=${c.parTurns}`);
   check(`canal ${c.id}: barges present`, c.barges.length >= 1);
