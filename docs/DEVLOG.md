@@ -1,0 +1,21 @@
+# Lockkeeper's Stair — devlog
+
+## v0.1.0 — M1 core (2026-12-07)
+
+The first working. Lockkeeper's Stair is a 2D canal-lock water puzzle: one readable verb (WORK THE LOCK), discrete taps only, solver-certified pars, and a dusk canal identity — wet stone chambers, deep canal-blue water, timber mitre gates, brass paddle gear, painted narrowboats with roses-and-castles folk art. Built locally as the M1 core of the sprint; not yet deployed.
+
+**What's in 0.1.0**:
+- 3 hand-crafted canals with A*-certified pars in a strict difficulty curve: First Lock (1 lock, 1 barge, par 6), The Two Stair (2 locks, 1 barge, par 9), Three Locks & the Side Pound (3 locks, 2 barges + side pound, par 23). Budgets sit at par + 10 so all three rank bands (S ≤ par+2, A ≤ par+8, B otherwise) are reachable.
+- Pure deterministic sim (`physics.js`): chamber water levels (integer units; lock chambers hold depth 0–3, pounds fixed at depth 2), gate/paddle rules (a gate opens only at matching levels; one unit flows downhill per turn across every open paddle and open gate), barge moves through open level-matched gates, named denials (levels / gate shut / drifted / occupied — denied actions are free and never silent), grounded + flood fails, win/fail, score (1000 + 500/barge + 50/unused turn), S/A/B ranks, save key `lockkeeper-stair-save-v1`, clearing unlocks the next canal.
+- Exact A* solver over (lock depths, side depth, gate/paddle masks, barge chambers, reservoir units, current phase) with an admissible heuristic (barge chamber-distances + closed gates still to cross); certifies every par and replays through the public `act()` hook.
+- Depth systems seeded + unit-tested, locked in the UI: reservoir economy (finite summit water; every unit drawn from the summit costs one reservoir unit; side pounds refill it slowly) and the current schedule (every Nth turn unmoored barges drift one chamber downstream through open level-matched gates; mooring is an action). M1 canals run with both systems off; the HUD "?" slots name their locks. The side pound itself is live in Canal 3 as a water buffer.
+- Presentation: side-view staircase at dusk (layered ridges, towpath bank, lock-keeper's cottage with lit windows), wet-stone chambers with hollow interiors and cheek pillars, animated water with depth studs, timber mitre gates with balance beams, brass paddle gear that turns as it raises, narrowboats with roses-and-castles paint and name boards, drifting mist motes, vignette. Menu over a live demo (the solver works Canal 1 behind the panels). Web Audio SFX (gate creak / paddle ratchet / water rush / hull knock / thud / bells) + generative music that lifts with barges delivered. Feedback bundles per event; accessibility toggles (shake %, reduce flashing, large text, high contrast).
+- Inputs all discrete taps: canvas taps on gates/paddle gear/barges/water, the brass control bar, keyboard (Tab select, arrows move, G gate, P paddle, M moor, Space wait). `?canal=N` / `?unlock=1` deep links (not in player UI). `window.__stair` hooks for tests and playtests.
+
+**Gates**: smoke 90/90 (gate/paddle/equalisation rules, denials, grounded/flood, win/fail, score/rank, par certification 6/9/23, side pound + seeded reservoir/current rules); bot gates — the solver clears all 3 canals in exactly par turns replayed via public inputs, random-act bot 0/50 per canal, greedy naive-keeper / gates-only / paddles-only / spam / no-input bots fail everywhere; headless render check 61/61 with zero console errors + size sweep at 1280×720 / 2560×1080 / 1080×2340 inspected by eye (one visual pass after inspection: hollow chamber interiors, anchored paddle gear, labels on the coping band).
+
+**Known limits (honest list)**:
+- No human FUN playtest yet — bots + render check only. The first milestone run owns the real-browser verdict (and repo creation + first deploy).
+- Reservoir and current are sim-tested but locked in the UI by design (M4 unlocks them).
+- Only 3 canals ship in M1; the campaign grows in M2. Canal 3's exact solve takes ~13s in tests (players never wait on it; the menu demo works Canal 1 only).
+- The side-pound label sits under its paddle wheel at some sizes; the lock-keeper's cottage reads mostly as a roof silhouette behind the summit chamber.
