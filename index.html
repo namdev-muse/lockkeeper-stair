@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lockkeeper's Stair — Canal-Lock Water Puzzle</title>
+<meta name="description" content="Lockkeeper's Stair — a 2D canal-lock water puzzle. Work the gates and paddles, raise the water, and take every narrowboat up the stair to the summit basin before your turns run out.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="game" width="1280" height="720"></canvas>
+
+<div id="hud" class="hidden">
+  <div class="hud-left">
+    <div id="hud-canal">Canal 1</div>
+    <div id="hud-barges">Barges 0/1</div>
+    <div id="hud-barge-pips" aria-hidden="true"></div>
+    <div class="locked-row">
+      <button id="chip-reservoir" class="locked-chip" type="button" title="Locked system">Reservoir ?</button>
+      <button id="chip-current" class="locked-chip" type="button" title="Locked system">Current ?</button>
+    </div>
+  </div>
+  <div class="hud-center">
+    <div id="hud-turns">Turns left 17</div>
+    <div id="hud-turns-bar"><div id="hud-turns-fill"></div></div>
+    <div id="hud-hint">Take every barge to the summit</div>
+  </div>
+  <div class="hud-right">
+    <div id="hud-time">Time 0:00</div>
+    <div id="hud-score">Score 0</div>
+    <button id="btn-pause" type="button">Pause</button>
+  </div>
+  <div id="hud-toast" class="hidden" role="status"></div>
+</div>
+
+<div id="controls" class="hidden" aria-label="Lock controls">
+  <div id="controls-boundaries"></div>
+  <div id="controls-barge">
+    <button id="btn-barge-prev" type="button" aria-label="Select previous barge">&#8249;</button>
+    <span id="barge-label">Rose</span>
+    <button id="btn-barge-next" type="button" aria-label="Select next barge">&#8250;</button>
+    <button id="btn-move-down" type="button">Move &#9664;</button>
+    <button id="btn-move-up" type="button">Move &#9654;</button>
+    <button id="btn-moor" type="button">Moor</button>
+    <button id="btn-wait" type="button">Wait</button>
+  </div>
+</div>
+
+<div id="menu" class="screen">
+  <div class="panel">
+    <h1 class="title">LOCKKEEPER'S<span>STAIR</span></h1>
+    <div class="boat-mark" aria-hidden="true">
+      <svg viewBox="0 0 120 44"><path d="M6 30 L114 30 L104 40 L16 40 Z" fill="#7a2e2e"/><rect x="6" y="27" width="108" height="4" fill="#e8c96a"/><rect x="44" y="14" width="34" height="13" rx="2" fill="#2e4a6b"/><rect x="48" y="17" width="8" height="7" fill="#f4d98a"/><rect x="60" y="17" width="8" height="7" fill="#f4d98a"/><circle cx="26" cy="33" r="3.2" fill="#d94f6a"/><circle cx="94" cy="33" r="3.2" fill="#d94f6a"/><circle cx="26" cy="33" r="1.3" fill="#f4d98a"/><circle cx="94" cy="33" r="1.3" fill="#f4d98a"/><path d="M20 27 q4 -6 8 0 M92 27 q4 -6 8 0" stroke="#4a7a4a" stroke-width="2" fill="none"/></svg>
+    </div>
+    <p class="tagline">Work the gates and paddles, raise the water, and take every painted narrowboat up the stair to the summit basin — before your turns run out.</p>
+    <button id="btn-play" class="primary" type="button">Play</button>
+    <button id="btn-canals" type="button">Canals</button>
+    <button id="btn-howto" type="button">How to Play</button>
+    <button id="btn-settings" type="button">Settings</button>
+    <p id="menu-best" class="note"></p>
+    <p id="menu-version" class="note"></p>
+  </div>
+</div>
+
+<div id="canals" class="screen hidden">
+  <div class="panel wide">
+    <h2>Canals</h2>
+    <div id="canal-grid"></div>
+    <button id="btn-canals-back" type="button">Back</button>
+  </div>
+</div>
+
+<div id="howto" class="screen hidden">
+  <div class="panel wide">
+    <h2>How to Play</h2>
+    <p><strong>Work the lock.</strong> Each turn you tap ONE action: open or close a <strong>gate</strong>, raise or lower a <strong>paddle</strong> (the sluice that lets water in or out), move a <strong>barge</strong> one chamber, moor it, or <strong>wait</strong> and let the water settle. After your action the water equalises one step — one unit flows downhill across every open paddle and open gate. Tap the gates, paddle gear and barges on the canal itself, use the brass control bar, or use the keyboard.</p>
+    <p><strong>Levels rule everything.</strong> A gate opens only when the water on both sides is level — try it against unequal water and the keeper names why. A barge crosses only through an open gate at matching levels. Fill a chamber from above, empty it below, and mind the order: an open gate lets water run away just like an open paddle.</p>
+    <p><strong>Take every barge to the summit basin</strong> (the top pound, right-hand end) before your <strong>turns</strong> run out. Denied actions cost nothing and always name the reason. Drain a chamber dry under a barge and she <strong>grounds</strong>; force water into a full chamber and it <strong>overtops the gates</strong> — either way the working fails. Restarting is instant and free.</p>
+    <p>Score: 1000 for the clear + 500 per barge delivered + 50 per turn left over. Best score and rank are saved per canal — <strong>S</strong> within 2 turns of par · <strong>A</strong> within 8 · <strong>B</strong> any other clear. Clearing unlocks the next canal.</p>
+    <p><strong>Side pounds</strong> (from Canal 3) hold spare water beside a lock; their paddle tops the chamber up — or drains it — without touching the summit. The <strong>Reservoir</strong> and <strong>Current</strong> are locked in these first canals; the chips name their locks.</p>
+    <p>Keyboard: Tab selects a barge, &#8592;/&#8594; move her, G works the gate above her, P the paddle, M moors, Space waits, R restarts, Esc pauses. Touch: tap the canal or the brass controls — discrete taps, never holds.</p>
+    <button id="btn-howto-back" type="button">Back</button>
+  </div>
+</div>
+
+<div id="settings" class="screen hidden">
+  <div class="panel wide">
+    <h2>Settings</h2>
+    <label>Volume <input id="set-volume" type="range" min="0" max="100" value="80"></label>
+    <label>Screen shake <input id="set-shake" type="range" min="0" max="100" value="100"></label>
+    <label><input id="set-music" type="checkbox" checked> Music</label>
+    <label><input id="set-sfx" type="checkbox" checked> Sound effects</label>
+    <label><input id="set-flash" type="checkbox" checked> Flashing effects</label>
+    <label><input id="set-textlarge" type="checkbox"> Large text</label>
+    <label><input id="set-contrast" type="checkbox"> High contrast</label>
+    <p id="perf-readout" class="note"></p>
+    <button id="btn-settings-back" type="button">Back</button>
+  </div>
+</div>
+
+<div id="pause" class="screen hidden">
+  <div class="panel">
+    <h2>Paused</h2>
+    <button id="btn-resume" class="primary" type="button">Resume</button>
+    <button id="btn-restart" type="button">Restart Canal</button>
+    <button id="btn-quit" type="button">Quit to Menu</button>
+  </div>
+</div>
+
+<div id="complete" class="screen hidden">
+  <div class="panel">
+    <h2 id="complete-title">Canal Clear</h2>
+    <p id="complete-rank">RANK S</p>
+    <p id="complete-score">Score 0</p>
+    <p id="complete-detail" class="note"></p>
+    <p id="complete-parts" class="note"></p>
+    <p class="complete-ranks note">S within 2 turns of par · A within 8 · B any other clear</p>
+    <button id="btn-next" class="primary" type="button">Next Canal</button>
+    <button id="btn-complete-menu" type="button">Menu</button>
+  </div>
+</div>
+
+<div id="gameover" class="screen hidden">
+  <div class="panel">
+    <h2 id="gameover-title">Out of Turns</h2>
+    <p id="gameover-detail" class="note"></p>
+    <button id="btn-retry" class="primary" type="button">Try Again</button>
+    <button id="btn-gameover-menu" type="button">Menu</button>
+  </div>
+</div>
+
+<script type="module" src="game.js"></script>
+</body>
+</html>
