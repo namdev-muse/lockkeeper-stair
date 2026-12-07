@@ -1,4 +1,4 @@
-// Lockkeeper's Stair v0.3.0 — bot harness (anti-slop gates).
+// Lockkeeper's Stair v0.4.0 — bot harness (anti-slop gates).
 // Run: node tests/bot.js
 //
 // Gates:
@@ -19,6 +19,13 @@
 //    skill, flailing is not. Budgets sit at par+10 so wrong working
 //    floods/grounds or spends the budget before luck can deliver
 //    every barge.
+//  - M4 one-strategy bots lose on every canal where the system they
+//    ignore is live: a keeper who never closes a paddle (leaves
+//    every equalisation running) wastes the reservoir dry; a keeper
+//    who never moors and never shuts a gate after moving leaves her
+//    barges to the current. Both replays strip only that discipline
+//    from the solver's own winning path — the systems, not the
+//    core, beat them.
 import { CANALS, startRun, act, solve, allActions, levelOf, mulberry32 } from '../physics.js';
 
 function replayPath(run, path) {
@@ -56,6 +63,24 @@ function greedyAction(run) {
   return { type: 'wait' };
 }
 
+// Lazy replay: the solver's winning path with one discipline
+// stripped — never close a paddle, never moor, never shut a gate
+// after moving. Denied follow-on actions cost nothing, so the
+// replay keeps walking the path where it still applies; a phase
+// other than 'won' at the end means the stripped discipline was
+// load-bearing. (M4 one-strategy gates.)
+function lazyReplay(canal, path, flags) {
+  const run = startRun(canal.id);
+  for (const a of path) {
+    if (flags.skipPaddleClose && a.type === 'paddle' && run.paddles[a.i]) continue;
+    if (flags.skipMoor && a.type === 'moor') continue;
+    if (flags.skipGateClose && a.type === 'gate' && run.gates[a.i]) continue;
+    act(run, a);
+    if (run.phase !== 'playing') break;
+  }
+  return run;
+}
+
 for (const canal of CANALS) {
   const sol = solve(canal);
   check(`canal ${canal.id} ${canal.name}: solver finds a solution`, sol !== null);
@@ -67,6 +92,18 @@ for (const canal of CANALS) {
     check(`canal ${canal.id}: decision bot turns == parTurns (${canal.parTurns})`,
       sol.turns === canal.parTurns && run.turns === canal.parTurns,
       `solver=${sol.turns} replayed=${run.turns}`);
+    // M4 one-strategy gates: strip only the discipline the live
+    // system demands from the solver's own winning path.
+    if (canal.reservoir) {
+      const lazy = lazyReplay(canal, sol.path, { skipPaddleClose: true });
+      check(`canal ${canal.id}: never-closes-a-paddle bot loses (reservoir waste)`,
+        lazy.phase !== 'won', `phase=${lazy.phase} fail=${lazy.failReason} turns=${lazy.turns}`);
+    }
+    if (canal.current) {
+      const lazy = lazyReplay(canal, sol.path, { skipMoor: true, skipGateClose: true });
+      check(`canal ${canal.id}: current-blind bot loses (never moors / never shuts a gate)`,
+        lazy.phase !== 'won', `phase=${lazy.phase} fail=${lazy.failReason} turns=${lazy.turns}`);
+    }
   }
 
   const idle = startRun(canal.id);

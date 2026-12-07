@@ -1,4 +1,4 @@
-// Lockkeeper's Stair v0.3.0 — smoke tests for the pure sim (physics.js).
+// Lockkeeper's Stair v0.4.0 — smoke tests for the pure sim (physics.js).
 // Run: node tests/smoke.js
 import {
   VERSION, CANALS, canalById, parseCanal, createRun, startRun, act,
@@ -22,7 +22,7 @@ function check(name, cond, extra) {
 }
 
 console.log('smoke: Lockkeeper\'s Stair ' + VERSION);
-check('version is 0.3.0', VERSION === '0.3.0', VERSION);
+check('version is 0.4.0', VERSION === '0.4.0', VERSION);
 
 // Synthetic canal builder for rule tests (same parse shape as the
 // shipped canals).
@@ -47,10 +47,19 @@ check('12 canals defined (M2)', CANALS.length === 12);
 check('solver pars strictly increasing (difficulty curve)',
   CANALS.every((c, i) => i === 0 || c.parTurns > CANALS[i - 1].parTurns),
   CANALS.map((c) => c.parTurns).join(','));
-check('pars are 6/9/23/24/26/28/29/30/33/34/37/40', CANALS.map((c) => c.parTurns).join(',') === '6,9,23,24,26,28,29,30,33,34,37,40',
+check('pars are 6/9/23/24/26/28/29/30/33/35/38/40', CANALS.map((c) => c.parTurns).join(',') === '6,9,23,24,26,28,29,30,33,35,38,40',
   CANALS.map((c) => c.parTurns).join(','));
-check('M2: reservoir + current locked off in every shipped canal (seeded systems)',
-  CANALS.every((c) => c.reservoir === null && c.current === null));
+check('M4: reservoir + current locked off in canals 1–3 (teaching canals)',
+  CANALS.slice(0, 3).every((c) => c.reservoir === null && c.current === null));
+check('M4: reservoir economy live on canals 4–12 (full at canal start)',
+  CANALS.slice(3).every((c) => c.reservoir !== null && c.reservoir.start === c.reservoir.capacity));
+check('M4: current schedule live on canals 10–11 only (every 3rd turn)',
+  CANALS.filter((c) => c.current !== null).map((c) => c.id).join(',') === '10,11'
+  && canalById(10).current.every === 3 && canalById(11).current.every === 3);
+check('M4: canal 4 leat refills the reservoir (refill 1)',
+  canalById(4).reservoir.refillPerTurn === 1);
+check('M4: canals 5–12 run a hard reservoir cap (no refill)',
+  CANALS.slice(4).every((c) => c.reservoir.refillPerTurn === 0));
 check('M2: canal 7 carries the mid-stair mooring (Willow dest Lock 2)',
   (() => { const c = canalById(7); return c && c.barges.length === 3 && c.barges[2].name === 'Willow' && c.barges[2].dest === 2; })());
 check('M2: side pounds seed canals 3 (Lock 2) and 4 (Lock 1)',
@@ -285,7 +294,10 @@ check('allActions covers gates, paddles, moves, moor, wait', (() => {
     run.depths[1] === 2 && run.lastEvent.reservoirDry === true, `depth=${run.depths[1]} dry=${run.lastEvent.reservoirDry}`);
 }
 {
-  // Side pound refills the reservoir slowly (leat).
+  // The side pound (leat) refills the reservoir slowly — but only
+  // while its paddle stands open (M4: an unconditional refill
+  // would make the reservoir endless, since at most one summit
+  // unit can be drawn per turn).
   const canal = synthetic({
     locks: 2, startDepths: [1, 0], sidePound: { chamber: 2, startDepth: 3 },
     barges: [{ name: 'A', start: 0 }],
@@ -293,9 +305,14 @@ check('allActions covers gates, paddles, moves, moor, wait', (() => {
   });
   const run = createRun(canal);
   act(run, { type: 'wait' });
-  check('reservoir: the side pound refills one unit per turn', run.reservoir === 1, `res=${run.reservoir}`);
+  check('reservoir: a closed leat paddle refills nothing', run.reservoir === 0, `res=${run.reservoir}`);
+  act(run, { type: 'sidePaddle' }); // open the leat paddle
+  check('reservoir: the open leat refills one unit per turn', run.reservoir === 1, `res=${run.reservoir}`);
   act(run, { type: 'wait' });
-  check('reservoir: refill caps at capacity', run.reservoir === 2, `res=${run.reservoir}`);
+  check('reservoir: refill keeps coming while the leat stands open', run.reservoir === 2, `res=${run.reservoir}`);
+  act(run, { type: 'sidePaddle' }); // shut the leat paddle
+  act(run, { type: 'wait' });
+  check('reservoir: shutting the leat stops the refill', run.reservoir === 2, `res=${run.reservoir}`);
 }
 
 // --- current schedule rules (seeded M1, locked in UI) ---------------------------

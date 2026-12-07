@@ -1,4 +1,4 @@
-// Lockkeeper's Stair v0.3.0 — size sweep screenshots.
+// Lockkeeper's Stair v0.4.0 — size sweep screenshots.
 // Serves the game dir over local HTTP and captures the menu + gameplay
 // at 1280x720, 2560x1080 and 1080x2340 (portrait), plus canal 2,
 // canal 3 (side pound), canal 7 (mid mooring), canal 12 (finale)

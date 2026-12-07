@@ -1,4 +1,4 @@
-// Lockkeeper's Stair v0.3.0 — headless browser render check.
+// Lockkeeper's Stair v0.4.0 — headless browser render check.
 // Serves the game dir over local HTTP, loads it in a headless browser,
 // and asserts the M1 build by hook and by eye:
 //   - the menu renders over a LIVE demo (a demo keeper works canal 1
@@ -128,15 +128,15 @@ try {
     const primaries = [...document.querySelectorAll('#menu button.primary')];
     return primaries.length === 1 && primaries[0].id === 'btn-play';
   }));
-  check('menu shows the game version (live version verifiable by eye)', /Lockkeeper's Stair v0\.3\.0/.test(menuText), menuText.slice(0, 200));
+  check('menu shows the game version (live version verifiable by eye)', /Lockkeeper's Stair v0\.4\.0/.test(menuText), menuText.slice(0, 200));
   check('no engine text on the player-facing menu', !/three\.js|canvas 2d|webgl/i.test(menuText));
   check('menu lists 12 canals (M2)', await page.evaluate(() => window.__stair.canals().length === 12));
-  check('hook reports version 0.3.0', await page.evaluate(() => window.__stair.version === '0.3.0'));
+  check('hook reports version 0.4.0', await page.evaluate(() => window.__stair.version === '0.4.0'));
   check('dusk backdrop is built behind the menu', await page.evaluate(() =>
     window.__stair.feel().backdrop === true));
-  check('hook certifies pars 6/9/23/24/26/28/29/30/33/34/37/40', await page.evaluate(() => {
+  check('hook certifies pars 6/9/23/24/26/28/29/30/33/35/38/40', await page.evaluate(() => {
     const cs = window.__stair.canals();
-    const want = [6, 9, 23, 24, 26, 28, 29, 30, 33, 34, 37, 40];
+    const want = [6, 9, 23, 24, 26, 28, 29, 30, 33, 35, 38, 40];
     return cs.length === 12 && cs.every((c, i) => c.parTurns === want[i]);
   }));
   const demo1 = await page.evaluate(() => ({ info: window.__stair.info() }));
@@ -431,6 +431,41 @@ try {
     return i.total === 3 && i.depths[1] === 0 && i.depths[2] === 0 && i.depths[3] === 0 && i.turnsLeft === 50;
   }));
   await shot(page, 'canal12-1280x720.png');
+
+  // M4: the depth-system chips go live where the systems are live.
+  await page.goto(`http://127.0.0.1:${port}/?canal=4`, { waitUntil: 'domcontentloaded', timeout: 30000 });
+  await page.waitForFunction(() => window.__stair && window.__stair.state.phase === 'playing' && window.__stair.state.canalId === 4, null, { timeout: 60000 });
+  check('M4: canal 4 reservoir chip is a live gauge (20/20 + fill bar)', await page.evaluate(() => {
+    const chip = document.getElementById('chip-reservoir');
+    const i = window.__stair.info();
+    return /Reservoir 20\/20/.test(chip.textContent) && chip.classList.contains('live')
+      && !!chip.querySelector('.gauge-fill') && i.reservoirCap === 20 && i.reservoir === 20;
+  }), await page.evaluate(() => document.getElementById('chip-reservoir').textContent));
+  check('M4: canal 4 current chip stays a locked "?" slot', await page.evaluate(() => {
+    const chip = document.getElementById('chip-current');
+    return /Current \?/.test(chip.textContent) && !chip.classList.contains('live');
+  }));
+  await shot(page, 'canal4-reservoir-1280x720.png');
+
+  await page.goto(`http://127.0.0.1:${port}/?canal=10`, { waitUntil: 'domcontentloaded', timeout: 30000 });
+  await page.waitForFunction(() => window.__stair && window.__stair.state.phase === 'playing' && window.__stair.state.canalId === 10, null, { timeout: 60000 });
+  check('M4: canal 10 reservoir + current chips are both live gauges', await page.evaluate(() => {
+    const res = document.getElementById('chip-reservoir');
+    const cur = document.getElementById('chip-current');
+    const i = window.__stair.info();
+    return /Reservoir 25\/25/.test(res.textContent) && res.classList.contains('live')
+      && /Current · 3/.test(cur.textContent) && cur.classList.contains('live')
+      && cur.querySelectorAll('.gauge-pip').length === 3
+      && i.reservoirCap === 25 && i.currentEvery === 3 && i.currentIn === 3;
+  }), await page.evaluate(() => document.getElementById('chip-current').textContent));
+  // One real current turn: the countdown ticks and no barge moves
+  // while the gates stand shut.
+  await page.evaluate(() => window.__stair.act('wait'));
+  check('M4: current countdown ticks after a turn (3 → 2)', await page.evaluate(() => {
+    const i = window.__stair.info();
+    return i.currentIn === 2 && /Current · 2/.test(document.getElementById('chip-current').textContent);
+  }));
+  await shot(page, 'canal10-current-1280x720.png');
 
   await page.goto(`http://127.0.0.1:${port}/?unlock=1`, { waitUntil: 'domcontentloaded', timeout: 30000 });
   await page.waitForFunction(() => window.__stair && window.__stair.state.phase === 'menu', null, { timeout: 60000 });
