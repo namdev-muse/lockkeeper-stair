@@ -17,6 +17,8 @@ The two seeded systems go live, and the campaign is re-certified under them. The
 - The exact solver is slow on the current canals (C10 ~77s, C11 ~153s in tests) — players never wait on it (menu demo solves Canal 1 only; the `__stair.solution()` hook is a playtest tool), but `npm test` now takes ~10 minutes.
 - Canal 12 has no live current (see above); the current lives on canals 10–11.
 
+**Finale (2026-12-07, 12:25 +07)**: the sprint closes at v0.4.0 — M5 (graphics/menu max-out, PEAK scorecard) never started, so the v1.0.0 gate is held: no 1.0.0 tag, no release. M1–M4 all shipped live and playtested FUN GO. CI note: deploys kept failing on GitHub's side (runs #20, #21 and #23 all failed at Deploy while validate passed; the #23 re-run failed again because the run now holds two `github-pages` artifacts and deploy-pages refuses duplicates) — this re-push of the devlog is a fresh run so the corrected M4 verdict finally reaches the live site. The live game itself was never affected: v0.4.0 throughout.
+
 ## v0.3.0 — M3 feel & juice (2026-12-07)
 
 Every event now fires its full bundle inside the input frame — sound, particles, shake/flash, a pop where the tier calls for it, and motion in the scene itself. Nothing is dead air: a wait laps and ripples, a denied gate wobbles, water that flowed streaks downhill and pops its depth change.
