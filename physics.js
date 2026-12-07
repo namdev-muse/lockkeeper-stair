@@ -1,4 +1,4 @@
-// Lockkeeper's Stair v0.3.0 — pure simulation core (no DOM, no Canvas).
+// Lockkeeper's Stair v0.4.0 — pure simulation core (no DOM, no Canvas).
 //
 // A 2D canal-lock water puzzle. The ONE verb: WORK THE LOCK. A
 // staircase of lock chambers climbs from a lower pound to a summit
@@ -35,19 +35,25 @@
 // the UI as "?" slots until M4):
 //  (a) Reservoir economy — the summit reservoir is finite: every
 //      unit drawn from the summit through an open paddle costs one
-//      reservoir unit; side pounds (leats) refill it slowly. Late
-//      canals are budgeted so wasteful equalisation runs it dry.
+//      reservoir unit; side pounds (leats) refill it slowly while
+//      their paddle stands open — the leat feeds the reservoir
+//      through the open paddle, so refilling is a routing choice,
+//      not free water. (M4 refinement: an unconditional refill
+//      would make the reservoir endless, since at most one summit
+//      unit can be drawn per turn.) Late canals are budgeted so
+//      wasteful equalisation runs it dry.
 //  (b) Current schedule — on named turns a downstream current pushes
 //      floating, unmoored barges one chamber toward the lower pound
 //      (through open, level-matched gates). Mooring is an action.
 // The systems interact: reservoir scarcity changes which
 // equalisations you can afford; current timing changes when a barge
-// can sit unmoored in a full chamber. M1 canals run with both
-// systems off (summit endless, no current); the rules below are
-// live in the sim whenever a canal enables them, and the BFS solver
-// models them exactly.
+// can sit unmoored in a full chamber. Canals 1–3 run with both
+// systems off (summit endless, no current); canals 4–12 run the
+// reservoir economy, canals 10–11 add the current schedule (M4).
+// The rules below are live in the sim whenever a canal enables
+// them, and the BFS solver models them exactly.
 
-export const VERSION = '0.3.0';
+export const VERSION = '0.4.0';
 
 export const MAX_DEPTH = 3; // lock chambers hold depth 0..3
 export const FLOAT_DEPTH = 1; // a barge floats at depth >= 1
@@ -147,15 +153,35 @@ export const CANALS = [
   // below / pre-placed / three abreast), start water (dry / uneven /
   // brimming), side-pound placement (low leat beside Lock 1), and
   // one mid-stair mooring (Willow delivers to Lock 2, not the
-  // summit). Reservoir + current stay locked (M4 seeds): side
-  // pounds in canals 3–4 are the routing seeds.
+  // summit). M4 depth systems (v0.4.0): the reservoir economy goes
+  // live on canals 4–12 and the current schedule on canals 10–11.
+  //  - Canal 4 teaches the reservoir with a safety net: its side
+  //    pound (leat) refills the reservoir while its paddle stands
+  //    open, so the keeper learns the gauge before the cap bites.
+  //  - Canals 5–9 run a hard reservoir cap (no side pound, no
+  //    refill): every summit unit counts, wasteful equalisation
+  //    runs it dry. Caps sit at solver-draws + 3.
+  //  - Canals 10–11 add the current (every 3rd turn): unmoored
+  //    barges drift downstream through open, level-matched gates,
+  //    so the keeper moors or shuts gates after moving. Caps stay
+  //    tight (C10 draws 22/25, C11 draws 24/25) so the two systems
+  //    interact — reservoir scarcity changes which equalisations
+  //    you can afford, current timing changes when a barge can sit
+  //    unmoored. One-strategy bots fail here (tests/bot.js).
+  //  - Canal 12, the finale, runs reservoir-only on the dry stair
+  //    (cap 23, solver draws 20): the current stays off because
+  //    the solver cannot certify it there within the 2M-state cap
+  //    (every=3 needed 4M states / 345s; every=2 left zero
+  //    reservoir margin). Pars re-certified under the live rules:
+  //    6/9/23/24/26/28/29/30/33/35/38/40, budgets par+10.
   parseCanal({
     id: 4,
     name: 'The Low Leat',
-    hint: 'The side pound sits low beside Lock 1 this time, full to the brim. Both barges wait in the lower pound.',
+    hint: 'The summit reservoir is live now — every unit drawn from the summit costs one, and the gauge counts it down. The side pound refills it while its paddle stands open.',
     locks: 3,
     startDepths: [1, 0, 0],
     sidePound: { chamber: 1, startDepth: 3 },
+    reservoir: { capacity: 20, start: 20, refillPerTurn: 1 },
     barges: [
       { name: 'Rose', paint: 'rose', start: 0 },
       { name: 'Castle', paint: 'castle', start: 0 },
@@ -165,9 +191,10 @@ export const CANALS = [
   parseCanal({
     id: 5,
     name: 'Prime the Stair',
-    hint: 'The stair stands empty. Water must cascade down from the summit before any barge can climb.',
+    hint: 'The stair stands empty and the reservoir is capped — no leat here to refill it. Water must cascade down from the summit, and every unit counts.',
     locks: 3,
     startDepths: [0, 0, 0],
+    reservoir: { capacity: 15, start: 15, refillPerTurn: 0 },
     barges: [
       { name: 'Rose', paint: 'rose', start: 0 },
       { name: 'Castle', paint: 'castle', start: 0 },
@@ -177,9 +204,10 @@ export const CANALS = [
   parseCanal({
     id: 6,
     name: 'The Uneven Stair',
-    hint: 'Four locks now, and the water stands uneven — read every chamber before you work a paddle.',
+    hint: 'Four locks now, the water stands uneven — and the reservoir holds only what you need, no more. Read every chamber before you work a paddle.',
     locks: 4,
     startDepths: [2, 1, 2, 0],
+    reservoir: { capacity: 19, start: 19, refillPerTurn: 0 },
     barges: [
       { name: 'Rose', paint: 'rose', start: 0 },
       { name: 'Castle', paint: 'castle', start: 1 },
@@ -189,9 +217,10 @@ export const CANALS = [
   parseCanal({
     id: 7,
     name: 'The Midway Mooring',
-    hint: 'Willow moors at Lock 2; she need not reach the summit. Mind she does not block the stair for the others.',
+    hint: 'Willow moors at Lock 2; she need not reach the summit. Mind she does not block the stair for the others — and mind the reservoir: three barges drink deep.',
     locks: 3,
     startDepths: [1, 1, 1],
+    reservoir: { capacity: 16, start: 16, refillPerTurn: 0 },
     barges: [
       { name: 'Rose', paint: 'rose', start: 0 },
       { name: 'Castle', paint: 'castle', start: 1 },
@@ -202,9 +231,10 @@ export const CANALS = [
   parseCanal({
     id: 8,
     name: 'The Four Stair',
-    hint: 'Four locks, both barges below. Work them up one at a time — the chambers hold one barge each.',
+    hint: 'Four locks, both barges below. Work them up one at a time — the chambers hold one barge each, and the reservoir will not forgive a flooded equalisation.',
     locks: 4,
     startDepths: [1, 0, 0, 0],
+    reservoir: { capacity: 26, start: 26, refillPerTurn: 0 },
     barges: [
       { name: 'Rose', paint: 'rose', start: 0 },
       { name: 'Castle', paint: 'castle', start: 0 },
@@ -214,9 +244,10 @@ export const CANALS = [
   parseCanal({
     id: 9,
     name: 'The Brimming Stair',
-    hint: 'The chambers stand brimming. Drain before you fill, or the water will overtop the gates.',
+    hint: 'The chambers stand brimming. Drain before you fill, or the water will overtop the gates — and every unit you drain away is a unit the reservoir cannot give back.',
     locks: 4,
     startDepths: [3, 3, 3, 0],
+    reservoir: { capacity: 21, start: 21, refillPerTurn: 0 },
     barges: [
       { name: 'Rose', paint: 'rose', start: 0 },
       { name: 'Castle', paint: 'castle', start: 0 },
@@ -226,35 +257,40 @@ export const CANALS = [
   parseCanal({
     id: 10,
     name: 'Three Abreast',
-    hint: 'Three barges, already spread up the stair. Keep them in order — there is no passing in a lock.',
+    hint: 'Three barges, already spread up the stair — and now the current runs. Every third turn it takes any unmoored barge downstream through an open gate. Moor her, or shut the gate behind her.',
     locks: 3,
     startDepths: [1, 1, 1],
+    reservoir: { capacity: 25, start: 25, refillPerTurn: 0 },
+    current: { every: 3 },
     barges: [
       { name: 'Rose', paint: 'rose', start: 0 },
       { name: 'Castle', paint: 'castle', start: 1 },
       { name: 'Willow', paint: 'willow', start: 2 },
     ],
-    budget: 44, parTurns: 34,
+    budget: 45, parTurns: 35,
   }),
   parseCanal({
     id: 11,
     name: 'The Queue',
-    hint: 'Three barges queue for three locks. The top chamber fills last — plan the order of working.',
+    hint: 'Three barges queue for three locks, the reservoir nearly dry by design, and the current every third turn. The top chamber fills last — plan the order of working, and never leave a barge unmoored above an open gate.',
     locks: 3,
     startDepths: [1, 1, 0],
+    reservoir: { capacity: 25, start: 25, refillPerTurn: 0 },
+    current: { every: 3 },
     barges: [
       { name: 'Rose', paint: 'rose', start: 0 },
       { name: 'Castle', paint: 'castle', start: 0 },
       { name: 'Willow', paint: 'willow', start: 1 },
     ],
-    budget: 47, parTurns: 37,
+    budget: 48, parTurns: 38,
   }),
   parseCanal({
     id: 12,
     name: 'The Summit Trial',
-    hint: 'A dry stair and three barges below. Everything you know, keeper — take them all to the summit.',
+    hint: 'A dry stair and three barges below — and a reservoir that holds only just enough. Everything you know, keeper: waste nothing, leave no paddle open.',
     locks: 3,
     startDepths: [0, 0, 0],
+    reservoir: { capacity: 23, start: 23, refillPerTurn: 0 },
     barges: [
       { name: 'Rose', paint: 'rose', start: 0 },
       { name: 'Castle', paint: 'castle', start: 0 },
@@ -410,8 +446,13 @@ function equalise(run) {
       }
     }
   }
-  // The side pound (leat) slowly refills the summit reservoir.
-  if (canal.reservoir && canal.sidePound) {
+  // The side pound (leat) slowly refills the summit reservoir —
+  // but only while its paddle stands open: the leat feeds the
+  // reservoir through the open paddle, so refilling is a routing
+  // choice, not free water. (M4: unconditional refill would make
+  // the reservoir endless, since at most one summit unit can be
+  // drawn per turn.)
+  if (canal.reservoir && canal.sidePound && run.sidePaddle) {
     run.reservoir = Math.min(canal.reservoir.capacity, run.reservoir + canal.reservoir.refillPerTurn);
   }
   return { flows, flood, reservoirDry };
@@ -642,6 +683,34 @@ function stateKey(run) {
   return key;
 }
 
+// Dominance key: the stateKey minus the reservoir units — the
+// configuration + current phase. From the same configuration and
+// phase, a state with no more turns spent and at least as much
+// reservoir dominates one with more turns and less reservoir: any
+// continuation from the dominated state can be replayed from the
+// dominator (closing a paddle first if the extra water would flood,
+// at most one extra turn) in no more turns. Keeping only the
+// non-dominated (turns, reservoir) pairs per dominance key
+// collapses the reservoir dimension: without this, a capacity-99
+// reservoir multiplies the state space ~100x and the solver OOMs
+// on 4-lock canals (M4 tuning: C6 unsolved after 63s / 2M states).
+function dominanceKey(run) {
+  const canal = run.canal;
+  let key = '';
+  for (let i = 1; i <= canal.locks; i++) key += run.depths[i];
+  key += '|' + run.sideDepth + '|';
+  for (const g of run.gates) key += g ? '1' : '0';
+  key += '|';
+  for (const p of run.paddles) key += p ? '1' : '0';
+  key += run.sidePaddle ? '1' : '0';
+  key += '|';
+  const descs = run.barges.map((b) => b.dest + ':' + b.chamber + (b.moored ? 'm' : '.'));
+  descs.sort();
+  key += descs.join(',');
+  if (canal.current && canal.current.every > 0) key += '|' + (run.turns % canal.current.every);
+  return key;
+}
+
 function heuristic(run) {
   // Admissible: one turn moves at most one barge by one chamber,
   // and a gate-open turn is never a move turn — so remaining turns
@@ -739,6 +808,25 @@ function solveFromState(startRun, maxTurns, opts = {}) {
   heapPush({ run: start, key: startKey, g: 0, f: heuristic(start) });
   let capped = false;
 
+  // Reservoir dominance frontier: dominanceKey -> non-dominated
+  // [{ g, res }] pairs. A state with reservoir null never enters.
+  const dominance = new Map();
+  const dominated = (run, g) => {
+    if (run.reservoir === null) return false;
+    const pairs = dominance.get(dominanceKey(run));
+    if (!pairs) return false;
+    return pairs.some((p) => p.g <= g && p.res >= run.reservoir);
+  };
+  const recordDominance = (run, g) => {
+    if (run.reservoir === null) return;
+    const dk = dominanceKey(run);
+    const pairs = dominance.get(dk) || [];
+    const kept = pairs.filter((p) => !(g <= p.g && run.reservoir >= p.res));
+    kept.push({ g, res: run.reservoir });
+    dominance.set(dk, kept);
+  };
+  recordDominance(start, 0);
+
   while (heap.length > 0 && !capped) {
     const node = heapPop();
     if (gScore.get(node.key) < node.g) continue; // stale heap entry
@@ -755,8 +843,10 @@ function solveFromState(startRun, maxTurns, opts = {}) {
       const key = stateKey(child);
       const g = node.g + 1;
       if (gScore.has(key) && gScore.get(key) <= g) continue;
+      if (dominated(child, g)) continue;
       if (gScore.size >= maxStates) { capped = true; break; }
       gScore.set(key, g);
+      recordDominance(child, g);
       parent.set(key, { prevKey: node.key, action: a });
       heapPush({ run: child, key, g, f: g + heuristic(child) });
     }

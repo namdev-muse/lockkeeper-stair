@@ -1,4 +1,4 @@
-// Lockkeeper's Stair v0.3.0 — game shell (Canvas 2D rendering, screens, feel).
+// Lockkeeper's Stair v0.4.0 — game shell (Canvas 2D rendering, screens, feel).
 //
 // M1 core: stone canal locks at dusk — a side-view staircase of
 // chambers climbing from the lower pound to the summit basin, wet
@@ -606,8 +606,8 @@ function updateHud(pulse = false) {
   updateControls(run);
 }
 
-// Depth-system chips: live state only. In M1 canals both systems are
-// locked — the chips stay "?" slots that name why. M3: when a system
+// Depth-system chips: live state only. In canals 1–3 both systems
+// are locked — the chips stay "?" slots that name why. M3: when a system
 // is live the chip carries a gauge — a brass fill bar for the
 // reservoir, countdown pips for the current — so the gauge state
 // reads at a glance (world-visible state, never a next-step hint).
@@ -1072,7 +1072,7 @@ bind('chip-reservoir', () => {
   const run = state.run;
   if (!run) return;
   if (!run.canal.reservoir) { toast('The summit reservoir is locked in this canal — the summit water runs free here.', 3200); return; }
-  toast(`Reservoir: ${run.reservoir}/${run.canal.reservoir.capacity} units. Every unit drawn from the summit costs one; the side pound refills it slowly.`, 3600);
+  toast(`Reservoir: ${run.reservoir}/${run.canal.reservoir.capacity} units. Every unit drawn from the summit costs one; the side pound refills it slowly while its paddle stands open.`, 3600);
 });
 bind('chip-current', () => {
   const run = state.run;
