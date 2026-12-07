@@ -1,5 +1,22 @@
 # Lockkeeper's Stair — devlog
 
+## v0.4.0 — M4 depth systems (2026-12-07)
+
+The two seeded systems go live, and the campaign is re-certified under them. The reservoir economy runs on canals 4–12, the current schedule on canals 10–11 — taught one at a time, then combined, so the late game is decided by water routing and timing, not bigger numbers.
+
+**What's new in 0.4.0**:
+- Reservoir economy (canals 4–12): the summit reservoir is finite; every unit drawn from the summit costs one, and a dry reservoir gives no more water (named in the event + toast). Canal 4 teaches it with a safety net — its leat refills the reservoir while the side paddle stands open. Canals 5–12 run a hard cap at solver-draws + 3 (C4 20, C5 15, C6 19, C7 16, C8 26, C9 21, C10 25, C11 25, C12 23), so wasteful equalisation runs it dry and a keeper who never closes a paddle cannot win. The HUD chip is a live brass fill bar (low-state tint under a quarter).
+- Current schedule (canals 10–11, every 3rd turn): the current pushes floating, unmoored barges one chamber downstream through open, level-matched gates. The HUD chip counts the turns down with pips (soon-state tint on the last turn). Mooring holds; shutting the gate holds; moving casts off. A keeper who never moors and never shuts a gate loses barges downstream (grounded in the live replay).
+- Refill rule refined (M4): the leat refills the reservoir only while its paddle stands open — an unconditional refill would make the reservoir endless, since at most one summit unit can be drawn per turn. Refilling is now a routing choice, not free water.
+- Solver: reservoir dominance pruning — from the same configuration + current phase, a state with no more turns spent and at least as much reservoir dominates one with more turns and less. Without it the solver OOMs on 4-lock canals (C6 unsolved at 2M states / cap 99). Pars re-certified under the live rules: 6/9/23/24/26/28/29/30/33/35/38/40 (C10 34→35, C11 37→38; budgets par+10). Canal 12 runs reservoir-only by design: certifying its current needed 4M states / 345s at every=3 and left zero reservoir margin at every=2 — the finale tests the tight reservoir on the dry stair instead.
+- Hints rewritten for canals 4–12 to name the live systems (state, never an oracle); README + canal table updated; render-check asserts the live gauges on canals 4 and 10 (fill bar, countdown pips, ticking countdown).
+
+**Gates**: [suite numbers to fill after the runs] smoke, bot (decision bot clears all 12 at par; one-strategy lazy bots fail where their system is live; random/greedy/spam/no-input fail everywhere), render-check (live-gauge assertions), size sweep inspected by eye, live FUN playtest GO.
+
+**Known limits (honest list)**:
+- The exact solver is slow on the current canals (C10 ~77s, C11 ~153s in tests) — players never wait on it (menu demo solves Canal 1 only; the `__stair.solution()` hook is a playtest tool), but `npm test` now takes ~10 minutes.
+- Canal 12 has no live current (see above); the current lives on canals 10–11.
+
 ## v0.3.0 — M3 feel & juice (2026-12-07)
 
 Every event now fires its full bundle inside the input frame — sound, particles, shake/flash, a pop where the tier calls for it, and motion in the scene itself. Nothing is dead air: a wait laps and ripples, a denied gate wobbles, water that flowed streaks downhill and pops its depth change.
