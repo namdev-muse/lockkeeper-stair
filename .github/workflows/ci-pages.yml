@@ -17,6 +17,13 @@ jobs:
   validate:
     name: Validate game
     runs-on: ubuntu-latest
+    # M4: the exact solver on the current canals (C10/C11) needs more
+    # than Node's default heap — at the default heap the canal-11
+    # solve GC-thrashes and hangs (CI run #16 stuck 15+ min with no
+    # output; locally the same solve takes ~153s with a 4GB heap
+    # and OOM'd at the default heap in tuning). Runners have 7GB.
+    env:
+      NODE_OPTIONS: --max-old-space-size=4096
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
